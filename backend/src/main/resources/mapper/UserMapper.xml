@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dormrepair.mapper.UserMapper">
+
+    <resultMap id="UserResultMap" type="com.dormrepair.entity.User">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password" property="password"/>
+        <result column="real_name" property="realName"/>
+        <result column="role" property="role"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="gender" property="gender"/>
+        <result column="building_name" property="buildingName"/>
+        <result column="room_no" property="roomNo"/>
+        <result column="status" property="status"/>
+        <result column="last_login_time" property="lastLoginTime"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="UserColumns">
+        id, username, password, real_name, role, phone, email, gender,
+        building_name, room_no, status, last_login_time, create_time, update_time
+    </sql>
+
+    <select id="findByUsername" resultMap="UserResultMap">
+        SELECT <include refid="UserColumns"/>
+        FROM sys_user
+        WHERE username = #{username}
+        LIMIT 1
+    </select>
+
+    <select id="findById" resultMap="UserResultMap">
+        SELECT <include refid="UserColumns"/>
+        FROM sys_user
+        WHERE id = #{id}
+        LIMIT 1
+    </select>
+
+    <update id="updateLastLoginTime">
+        UPDATE sys_user
+        SET last_login_time = #{lastLoginTime}
+        WHERE id = #{id}
+    </update>
+
+    <select id="ping" resultType="java.lang.Integer">
+        SELECT 1
+    </select>
+
+</mapper>

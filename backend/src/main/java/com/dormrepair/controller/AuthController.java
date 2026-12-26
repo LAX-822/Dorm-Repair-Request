@@ -1,0 +1,51 @@
+package com.dormrepair.controller;
+
+import com.dormrepair.common.ApiResponse;
+import com.dormrepair.dto.LoginRequest;
+import com.dormrepair.dto.LoginResponse;
+import com.dormrepair.dto.UserInfo;
+import com.dormrepair.service.AuthService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 登录相关接口。
+ */
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    /**
+     * 账号密码登录，成功后返回 JWT 与用户信息。
+     */
+    @PostMapping("/login")
+    public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
+        return ApiResponse.success("登录成功", authService.login(request));
+    }
+
+    /**
+     * 根据请求头中的 Bearer 令牌获取当前登录用户，用于刷新页面后恢复会话。
+     */
+    @GetMapping("/me")
+    public ApiResponse<UserInfo> me() {
+        return ApiResponse.success(authService.getCurrentUser());
+    }
+
+    /**
+     * 退出登录。JWT 无状态，服务端不保存会话，由前端清除令牌。
+     */
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout() {
+        return ApiResponse.success("已退出登录", null);
+    }
+}

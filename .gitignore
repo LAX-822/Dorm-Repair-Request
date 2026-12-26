@@ -1,0 +1,22 @@
+# Build outputs
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local runtime data (project-local MySQL, Maven cache, logs, secrets)
+.local/
+*.log
+*.pid
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

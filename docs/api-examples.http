@@ -1,0 +1,96 @@
+# 第一阶段接口调试示例
+# 适用于 VS Code REST Client、JetBrains HTTP Client 等工具。
+# 先执行“学生登录”，把响应里的 data.token 复制到下面的 @token，再调用需要登录的接口。
+
+@host = http://127.0.0.1:8080
+@token = PASTE_TOKEN_HERE
+
+### 健康检查（公开接口，同时检测数据库）
+GET {{host}}/api/health
+
+### 学生登录
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "20241001",
+  "password": "123456"
+}
+
+### 当前登录用户（需要 Bearer Token）
+GET {{host}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### 退出登录（JWT 无状态，服务端不需要保存会话）
+POST {{host}}/api/auth/logout
+Authorization: Bearer {{token}}
+
+### 错误示例：密码错误（HTTP 401）
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "20241001",
+  "password": "wrong-password"
+}
+
+### 错误示例：参数校验失败（HTTP 400）
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "",
+  "password": ""
+}
+
+### 报修功能（登录后替换 @token）
+
+### 获取楼栋
+GET {{host}}/api/repairs/buildings
+Authorization: Bearer {{token}}
+
+### 获取房间（可传 buildingId）
+GET {{host}}/api/repairs/rooms?buildingId=1
+Authorization: Bearer {{token}}
+
+### 学生提交报修
+POST {{host}}/api/repairs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "buildingId": 1,
+  "roomId": 1,
+  "title": "水龙头漏水",
+  "description": "卫生间水龙头持续滴水",
+  "category": "水电",
+  "urgency": "NORMAL"
+}
+
+### 查看工单（按角色返回全部、本人或维修人员工单）
+GET {{host}}/api/repairs
+Authorization: Bearer {{token}}
+
+### 管理员获取维修人员
+GET {{host}}/api/repairs/workers
+Authorization: Bearer {{token}}
+
+### 管理员分配维修人员
+POST {{host}}/api/repairs/1/assign
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "workerId": 4,
+  "remark": "请尽快处理"
+}
+
+### 维修人员记录处理（PROCESSING 或 COMPLETED）
+POST {{host}}/api/repairs/1/handle
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "handleStatus": "COMPLETED",
+  "handleResult": "已更换密封件并测试正常"
+}

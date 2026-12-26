@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dormrepair.mapper.RepairMapper">
+    <resultMap id="RepairOrderMap" type="com.dormrepair.entity.RepairOrder">
+        <id column="id" property="id"/>
+        <result column="order_no" property="orderNo"/>
+        <result column="student_id" property="studentId"/>
+        <result column="building_id" property="buildingId"/>
+        <result column="room_id" property="roomId"/>
+        <result column="title" property="title"/>
+        <result column="description" property="description"/>
+        <result column="category" property="category"/>
+        <result column="urgency" property="urgency"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="student_name" property="studentName"/>
+        <result column="building_name" property="buildingName"/>
+        <result column="room_no" property="roomNo"/>
+        <result column="worker_id" property="workerId"/>
+        <result column="worker_name" property="workerName"/>
+    </resultMap>
+
+    <sql id="RepairOrderSelect">
+        SELECT o.id, o.order_no, o.student_id, o.building_id, o.room_id, o.title, o.description,
+               o.category, o.urgency, o.status, o.create_time, o.update_time,
+               s.real_name AS student_name, b.name AS building_name, r.room_no,
+               a.worker_id, w.real_name AS worker_name
+        FROM repair_order o
+        JOIN sys_user s ON s.id = o.student_id
+        JOIN dorm_building b ON b.id = o.building_id
+        JOIN dorm_room r ON r.id = o.room_id
+        LEFT JOIN repair_assignment a ON a.order_id = o.id
+        LEFT JOIN sys_user w ON w.id = a.worker_id
+    </sql>
+
+    <select id="listBuildings" resultType="com.dormrepair.entity.DormBuilding">
+        SELECT id, name FROM dorm_building WHERE status = 1 ORDER BY id
+    </select>
+    <select id="listRooms" resultType="com.dormrepair.entity.DormRoom">
+        SELECT id, building_id AS buildingId, room_no AS roomNo, floor
+        FROM dorm_room WHERE status = 1
+        <if test="buildingId != null">AND building_id = #{buildingId}</if>
+        ORDER BY room_no
+    </select>
+    <select id="findRoom" resultType="com.dormrepair.entity.DormRoom">
+        SELECT id, building_id AS buildingId, room_no AS roomNo, floor
+        FROM dorm_room WHERE id = #{roomId} AND status = 1
+    </select>
+    <select id="listWorkers" resultType="com.dormrepair.entity.User">
+        SELECT id, username, real_name AS realName, role, status
+        FROM sys_user WHERE role = 'WORKER' AND status = 1 ORDER BY id
+    </select>
+
+    <insert id="insertOrder" parameterType="com.dormrepair.entity.RepairOrder" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO repair_order
+            (order_no, student_id, building_id, room_id, title, description, category, urgency, status)
+        VALUES
+            (#{orderNo}, #{studentId}, #{buildingId}, #{roomId}, #{title}, #{description}, #{category}, #{urgency}, 'SUBMITTED')
+    </insert>
+    <select id="findById" resultMap="RepairOrderMap">
+        <include refid="RepairOrderSelect"/> WHERE o.id = #{id}
+    </select>
+    <select id="listAll" resultMap="RepairOrderMap">
+        <include refid="RepairOrderSelect"/> ORDER BY o.create_time DESC
+    </select>
+    <select id="listByStudent" resultMap="RepairOrderMap">
+        <include refid="RepairOrderSelect"/> WHERE o.student_id = #{studentId} ORDER BY o.create_time DESC
+    </select>
+    <select id="listByWorker" resultMap="RepairOrderMap">
+        <include refid="RepairOrderSelect"/> WHERE a.worker_id = #{workerId} ORDER BY o.create_time DESC
+    </select>
+    <update id="updateStatus">
+        UPDATE repair_order SET status = #{status} WHERE id = #{id}
+    </update>
+    <insert id="insertAssignment">
+        INSERT INTO repair_assignment (order_id, worker_id, assigned_by, remark)
+        VALUES (#{orderId}, #{workerId}, #{assignedBy}, #{remark})
+        ON DUPLICATE KEY UPDATE worker_id = VALUES(worker_id), assigned_by = VALUES(assigned_by),
+                                remark = VALUES(remark), assigned_time = CURRENT_TIMESTAMP
+    </insert>
+    <select id="findAssignedWorkerId" resultType="java.lang.Long">
+        SELECT worker_id FROM repair_assignment WHERE order_id = #{orderId}
+    </select>
+    <insert id="insertHandling">
+        INSERT INTO repair_handling (order_id, worker_id, handle_status, handle_result, complete_time)
+        VALUES (#{orderId}, #{workerId}, #{handleStatus}, #{handleResult},
+                <choose>
+                    <when test="handleStatus == 'COMPLETED'">CURRENT_TIMESTAMP</when>
+                    <otherwise>NULL</otherwise>
+                </choose>)
+    </insert>
+</mapper>
