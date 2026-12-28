@@ -3,6 +3,7 @@ backend/target/
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/.vite-temp/
 
 # Local runtime data (project-local MySQL, Maven cache, logs, secrets)
 .local/

@@ -21,6 +21,23 @@ const workers = ref([])
 const assignDialog = ref(false)
 const handleDialog = ref(false)
 const activeRepair = ref(null)
+const loading = ref(false)
+
+const statusLabels = {
+  SUBMITTED: '已提交',
+  ASSIGNED: '已分配',
+  PROCESSING: '处理中',
+  COMPLETED: '已完成',
+  CANCELLED: '已取消',
+}
+
+const workerRepairs = computed(() => repairs.value.filter((repair) => repair.status !== 'COMPLETED'))
+
+const displayedRepairs = computed(() => role.value === 'WORKER' ? workerRepairs.value : repairs.value)
+
+function statusLabel(status) {
+  return statusLabels[status] || status
+}
 
 const submitForm = reactive({
   buildingId: null,
@@ -34,15 +51,22 @@ const assignForm = reactive({ workerId: null, remark: '' })
 const handleForm = reactive({ handleStatus: 'PROCESSING', handleResult: '' })
 
 async function loadData() {
-  const response = await getRepairs()
-  repairs.value = response.data || []
-  if (role.value === 'ADMIN') {
-    const workerResponse = await getWorkers()
-    workers.value = workerResponse.data || []
-  }
-  if (role.value === 'STUDENT') {
-    const buildingResponse = await getBuildings()
-    buildings.value = buildingResponse.data || []
+  loading.value = true
+  try {
+    const response = await getRepairs()
+    repairs.value = response.data || []
+    if (role.value === 'ADMIN') {
+      const workerResponse = await getWorkers()
+      workers.value = workerResponse.data || []
+    }
+    if (role.value === 'STUDENT') {
+      const buildingResponse = await getBuildings()
+      buildings.value = buildingResponse.data || []
+    }
+  } catch (error) {
+    ElMessage.error(error?.message || '工单数据加载失败')
+  } finally {
+    loading.value = false
   }
 }
 
@@ -61,11 +85,15 @@ async function submit() {
     ElMessage.warning('请填写完整报修信息')
     return
   }
-  await submitRepair({ ...submitForm })
-  ElMessage.success('报修已提交')
-  Object.assign(submitForm, { buildingId: null, roomId: null, title: '', description: '', category: '水电', urgency: 'NORMAL' })
-  rooms.value = []
-  await loadData()
+  try {
+    await submitRepair({ ...submitForm })
+    ElMessage.success('报修已提交')
+    Object.assign(submitForm, { buildingId: null, roomId: null, title: '', description: '', category: '水电', urgency: 'NORMAL' })
+    rooms.value = []
+    await loadData()
+  } catch (error) {
+    ElMessage.error(error?.message || '报修提交失败')
+  }
 }
 
 function openAssign(row) {
@@ -80,10 +108,14 @@ async function confirmAssign() {
     ElMessage.warning('请选择维修人员')
     return
   }
-  await assignRepair(activeRepair.value.id, { ...assignForm })
-  ElMessage.success('工单分配成功')
-  assignDialog.value = false
-  await loadData()
+  try {
+    await assignRepair(activeRepair.value.id, { ...assignForm })
+    ElMessage.success('工单分配成功')
+    assignDialog.value = false
+    await loadData()
+  } catch (error) {
+    ElMessage.error(error?.message || '工单分配失败')
+  }
 }
 
 function openHandle(row) {
@@ -94,10 +126,14 @@ function openHandle(row) {
 }
 
 async function confirmHandle() {
-  await handleRepair(activeRepair.value.id, { ...handleForm })
-  ElMessage.success('维修处理已记录')
-  handleDialog.value = false
-  await loadData()
+  try {
+    await handleRepair(activeRepair.value.id, { ...handleForm })
+    ElMessage.success('维修处理已记录')
+    handleDialog.value = false
+    await loadData()
+  } catch (error) {
+    ElMessage.error(error?.message || '维修处理保存失败')
+  }
 }
 
 onMounted(loadData)
@@ -155,14 +191,16 @@ onMounted(loadData)
 
     <el-card class="list-card">
       <template #header>{{ role === 'STUDENT' ? '我的报修' : role === 'WORKER' ? '我的维修工单' : '全部工单' }}</template>
-      <el-table :data="repairs" empty-text="暂无工单">
+      <el-table :data="displayedRepairs" v-loading="loading" empty-text="暂无工单">
         <el-table-column prop="orderNo" label="工单号" width="150" />
         <el-table-column prop="title" label="标题" min-width="180" />
         <el-table-column label="位置" width="120">
           <template #default="{ row }">{{ row.buildingName }} {{ row.roomNo }}</template>
         </el-table-column>
         <el-table-column prop="category" label="分类" width="90" />
-        <el-table-column prop="status" label="状态" width="120" />
+        <el-table-column label="状态" width="120">
+          <template #default="{ row }">{{ statusLabel(row.status) }}</template>
+        </el-table-column>
         <el-table-column prop="workerName" label="维修人员" width="110" />
         <el-table-column v-if="role === 'ADMIN'" label="操作" width="100">
           <template #default="{ row }">
@@ -171,7 +209,7 @@ onMounted(loadData)
         </el-table-column>
         <el-table-column v-if="role === 'WORKER'" label="操作" width="100">
           <template #default="{ row }">
-            <el-button size="small" @click="openHandle(row)">处理</el-button>
+            <el-button size="small" :disabled="row.status === 'COMPLETED'" @click="openHandle(row)">处理</el-button>
           </template>
         </el-table-column>
       </el-table>

@@ -76,6 +76,9 @@ public class RepairService {
         requireRole(principal, "ADMIN");
         RepairOrder order = repairMapper.findById(orderId);
         if (order == null) throw new BusinessException(404, "工单不存在");
+        if (List.of("COMPLETED", "CANCELLED").contains(order.getStatus())) {
+            throw new BusinessException(400, "已完成或已取消的工单不能重新分配");
+        }
         User worker = userMapper.findById(request.getWorkerId());
         if (worker == null || !"WORKER".equals(worker.getRole()) || Integer.valueOf(1).equals(worker.getStatus()) == false) {
             throw new BusinessException(400, "维修人员无效");
@@ -93,6 +96,9 @@ public class RepairService {
         Long assignedWorkerId = repairMapper.findAssignedWorkerId(orderId);
         if (assignedWorkerId == null || !assignedWorkerId.equals(principal.getId())) {
             throw new BusinessException(403, "该工单未分配给当前维修人员");
+        }
+        if ("COMPLETED".equals(order.getStatus())) {
+            throw new BusinessException(400, "已完成的工单不能再次处理");
         }
 
         String handleStatus = request.getHandleStatus().trim().toUpperCase(Locale.ROOT);

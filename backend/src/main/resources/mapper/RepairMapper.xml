@@ -68,7 +68,9 @@
         <include refid="RepairOrderSelect"/> WHERE o.student_id = #{studentId} ORDER BY o.create_time DESC
     </select>
     <select id="listByWorker" resultMap="RepairOrderMap">
-        <include refid="RepairOrderSelect"/> WHERE a.worker_id = #{workerId} ORDER BY o.create_time DESC
+        <include refid="RepairOrderSelect"/>
+        WHERE a.worker_id = #{workerId} AND o.status IN ('ASSIGNED', 'PROCESSING')
+        ORDER BY o.create_time DESC
     </select>
     <update id="updateStatus">
         UPDATE repair_order SET status = #{status} WHERE id = #{id}
