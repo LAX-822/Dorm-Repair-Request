@@ -20,6 +20,14 @@ export function getRepairs() {
   return http.get('/repairs')
 }
 
+export function getRepairStats() {
+  return http.get('/repairs/stats')
+}
+
+export function getRepairDetail(id) {
+  return http.get(`/repairs/${id}`)
+}
+
 export function assignRepair(id, payload) {
   return http.post(`/repairs/${id}/assign`, payload)
 }

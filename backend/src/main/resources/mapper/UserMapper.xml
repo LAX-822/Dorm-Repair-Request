@@ -44,6 +44,25 @@
         WHERE id = #{id}
     </update>
 
+    <select id="listUsers" resultMap="UserResultMap">
+        SELECT id, username, NULL AS password, real_name, role, phone, email, gender,
+               building_name, room_no, status, last_login_time, create_time, update_time
+        FROM sys_user
+        ORDER BY create_time DESC
+    </select>
+
+    <update id="updateStatus">
+        UPDATE sys_user SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <insert id="insertUser" parameterType="com.dormrepair.entity.User" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user
+            (username, password, real_name, role, phone, email, gender, building_name, room_no, status)
+        VALUES
+            (#{username}, #{password}, #{realName}, #{role}, #{phone}, #{email}, #{gender},
+             #{buildingName}, #{roomNo}, #{status})
+    </insert>
+
     <select id="ping" resultType="java.lang.Integer">
         SELECT 1
     </select>

@@ -51,6 +51,21 @@
         SELECT id, username, real_name AS realName, role, status
         FROM sys_user WHERE role = 'WORKER' AND status = 1 ORDER BY id
     </select>
+    <select id="listCategories" resultType="com.dormrepair.entity.RepairCategory">
+        SELECT id, name, description, status FROM repair_category ORDER BY id
+    </select>
+    <insert id="insertCategory" parameterType="com.dormrepair.entity.RepairCategory" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO repair_category (name, description, status)
+        VALUES (#{name}, #{description}, #{status})
+    </insert>
+    <update id="updateCategory" parameterType="com.dormrepair.entity.RepairCategory">
+        UPDATE repair_category
+        SET name = #{name}, description = #{description}, status = #{status}
+        WHERE id = #{id}
+    </update>
+    <delete id="deleteCategory">
+        DELETE FROM repair_category WHERE id = #{id}
+    </delete>
 
     <insert id="insertOrder" parameterType="com.dormrepair.entity.RepairOrder" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO repair_order
@@ -71,6 +86,28 @@
         <include refid="RepairOrderSelect"/>
         WHERE a.worker_id = #{workerId} AND o.status IN ('ASSIGNED', 'PROCESSING')
         ORDER BY o.create_time DESC
+    </select>
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM repair_order
+    </select>
+    <select id="countAllByStatus" resultType="long">
+        SELECT COUNT(*) FROM repair_order WHERE status = #{status}
+    </select>
+    <select id="countByStudent" resultType="long">
+        SELECT COUNT(*) FROM repair_order WHERE student_id = #{studentId}
+    </select>
+    <select id="countByStudentAndStatus" resultType="long">
+        SELECT COUNT(*) FROM repair_order WHERE student_id = #{studentId} AND status = #{status}
+    </select>
+    <select id="countByWorker" resultType="long">
+        SELECT COUNT(*) FROM repair_order o
+        JOIN repair_assignment a ON a.order_id = o.id
+        WHERE a.worker_id = #{workerId}
+    </select>
+    <select id="countByWorkerAndStatus" resultType="long">
+        SELECT COUNT(*) FROM repair_order o
+        JOIN repair_assignment a ON a.order_id = o.id
+        WHERE a.worker_id = #{workerId} AND o.status = #{status}
     </select>
     <update id="updateStatus">
         UPDATE repair_order SET status = #{status} WHERE id = #{id}

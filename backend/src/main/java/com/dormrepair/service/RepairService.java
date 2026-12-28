@@ -3,6 +3,7 @@ package com.dormrepair.service;
 import com.dormrepair.common.BusinessException;
 import com.dormrepair.dto.RepairAssignRequest;
 import com.dormrepair.dto.RepairHandleRequest;
+import com.dormrepair.dto.RepairStats;
 import com.dormrepair.dto.RepairSubmitRequest;
 import com.dormrepair.entity.DormBuilding;
 import com.dormrepair.entity.DormRoom;
@@ -69,6 +70,48 @@ public class RepairService {
             case "ADMIN" -> repairMapper.listAll();
             default -> throw new BusinessException(403, "当前角色不能查看工单");
         };
+    }
+
+    public RepairOrder detail(Long orderId, UserPrincipal principal) {
+        RepairOrder order = repairMapper.findById(orderId);
+        if (order == null) throw new BusinessException(404, "工单不存在");
+        boolean allowed = switch (principal.getRole()) {
+            case "ADMIN" -> true;
+            case "STUDENT" -> principal.getId().equals(order.getStudentId());
+            case "WORKER" -> principal.getId().equals(repairMapper.findAssignedWorkerId(orderId));
+            default -> false;
+        };
+        if (!allowed) throw new BusinessException(403, "不能查看该工单");
+        return order;
+    }
+
+    public RepairStats stats(UserPrincipal principal) {
+        RepairStats stats = new RepairStats();
+        switch (principal.getRole()) {
+            case "ADMIN" -> {
+                stats.setTotal(repairMapper.countAll());
+                stats.setSubmitted(repairMapper.countAllByStatus("SUBMITTED"));
+                stats.setAssigned(repairMapper.countAllByStatus("ASSIGNED"));
+                stats.setProcessing(repairMapper.countAllByStatus("PROCESSING"));
+                stats.setCompleted(repairMapper.countAllByStatus("COMPLETED"));
+            }
+            case "STUDENT" -> {
+                stats.setTotal(repairMapper.countByStudent(principal.getId()));
+                stats.setSubmitted(repairMapper.countByStudentAndStatus(principal.getId(), "SUBMITTED"));
+                stats.setAssigned(repairMapper.countByStudentAndStatus(principal.getId(), "ASSIGNED"));
+                stats.setProcessing(repairMapper.countByStudentAndStatus(principal.getId(), "PROCESSING"));
+                stats.setCompleted(repairMapper.countByStudentAndStatus(principal.getId(), "COMPLETED"));
+            }
+            case "WORKER" -> {
+                stats.setTotal(repairMapper.countByWorker(principal.getId()));
+                stats.setSubmitted(repairMapper.countByWorkerAndStatus(principal.getId(), "SUBMITTED"));
+                stats.setAssigned(repairMapper.countByWorkerAndStatus(principal.getId(), "ASSIGNED"));
+                stats.setProcessing(repairMapper.countByWorkerAndStatus(principal.getId(), "PROCESSING"));
+                stats.setCompleted(repairMapper.countByWorkerAndStatus(principal.getId(), "COMPLETED"));
+            }
+            default -> throw new BusinessException(403, "当前角色不能查看统计");
+        }
+        return stats;
     }
 
     @Transactional

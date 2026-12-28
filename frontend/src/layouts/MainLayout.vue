@@ -12,6 +12,7 @@ import {
   Tickets,
   Tools,
   User,
+  Setting,
 } from '@element-plus/icons-vue'
 
 import BrandMark from '@/components/BrandMark.vue'
@@ -36,6 +37,7 @@ const repairNavItems = computed(() => {
     case 'ADMIN':
       return [
         { label: '工单总览与分配', icon: Tickets, route: 'repairs' },
+        { label: '管理员控制台', icon: Setting, route: 'admin' },
       ]
     default:
       return []

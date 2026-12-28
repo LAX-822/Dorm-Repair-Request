@@ -4,6 +4,7 @@ import com.dormrepair.entity.User;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * sys_user 表的数据访问接口，SQL 定义见 resources/mapper/UserMapper.xml。
@@ -15,6 +16,10 @@ public interface UserMapper {
     User findById(@Param("id") Long id);
 
     int updateLastLoginTime(@Param("id") Long id, @Param("lastLoginTime") LocalDateTime lastLoginTime);
+
+    List<User> listUsers();
+    int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+    int insertUser(User user);
 
     /**
      * 数据库连通性探针，健康检查使用。

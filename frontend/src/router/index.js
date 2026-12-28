@@ -25,6 +25,12 @@ const routes = [
         component: () => import('@/views/RepairsView.vue'),
         meta: { title: '工单管理', requiresAuth: true },
       },
+      {
+        path: 'admin',
+        name: 'admin',
+        component: () => import('@/views/AdminView.vue'),
+        meta: { title: '管理员控制台', requiresAuth: true, roles: ['ADMIN'] },
+      },
     ],
   },
   {
@@ -81,6 +87,10 @@ router.beforeEach(async (to) => {
       }
       // 后端暂时不可达时保留本地会话，由工作台展示离线状态
     }
+  }
+
+  if (to.meta.roles && !to.meta.roles.includes(auth.role)) {
+    return { name: 'dashboard' }
   }
 
   return true

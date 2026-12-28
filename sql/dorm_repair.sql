@@ -97,6 +97,22 @@ INSERT IGNORE INTO dorm_room (id, building_id, room_no, floor, status) VALUES
     (3, 2, '508', '5楼', 1),
     (4, 2, '509', '5楼', 1);
 
+CREATE TABLE IF NOT EXISTS repair_category (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    name        VARCHAR(30)  NOT NULL,
+    description VARCHAR(200) DEFAULT NULL,
+    status      TINYINT      NOT NULL DEFAULT 1,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_repair_category_name (name)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT='报修分类表';
+
+INSERT IGNORE INTO repair_category (id, name, description, status) VALUES
+    (1, '水电', '供水、供电及线路设施', 1),
+    (2, '家具', '床柜桌椅及其他家具', 1),
+    (3, '门窗', '门锁、窗户及五金件', 1),
+    (4, '网络', '网络端口、路由及网络设施', 1),
+    (5, '其他', '其他宿舍设施问题', 1);
+
 CREATE TABLE IF NOT EXISTS repair_order (
     id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
     order_no    VARCHAR(32)  NOT NULL COMMENT '工单编号',
