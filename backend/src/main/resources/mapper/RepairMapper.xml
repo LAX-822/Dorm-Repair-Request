@@ -54,6 +54,21 @@
     <select id="listCategories" resultType="com.dormrepair.entity.RepairCategory">
         SELECT id, name, description, status FROM repair_category ORDER BY id
     </select>
+    <select id="listEnabledCategories" resultType="com.dormrepair.entity.RepairCategory">
+        SELECT id, name, description, status FROM repair_category WHERE status = 1 ORDER BY id
+    </select>
+    <select id="findCategoryByName" resultType="com.dormrepair.entity.RepairCategory">
+        SELECT id, name, description, status FROM repair_category WHERE name = #{name} LIMIT 1
+    </select>
+    <select id="findCategoryById" resultType="com.dormrepair.entity.RepairCategory">
+        SELECT id, name, description, status FROM repair_category WHERE id = #{id} LIMIT 1
+    </select>
+    <select id="countOrdersByCategory" resultType="long">
+        SELECT COUNT(*) FROM repair_order WHERE category = #{category}
+    </select>
+    <update id="renameOrdersCategory">
+        UPDATE repair_order SET category = #{newName} WHERE category = #{oldName}
+    </update>
     <insert id="insertCategory" parameterType="com.dormrepair.entity.RepairCategory" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO repair_category (name, description, status)
         VALUES (#{name}, #{description}, #{status})
@@ -84,7 +99,7 @@
     </select>
     <select id="listByWorker" resultMap="RepairOrderMap">
         <include refid="RepairOrderSelect"/>
-        WHERE a.worker_id = #{workerId} AND o.status IN ('ASSIGNED', 'PROCESSING')
+        WHERE a.worker_id = #{workerId}
         ORDER BY o.create_time DESC
     </select>
     <select id="countAll" resultType="long">
@@ -128,5 +143,25 @@
                     <when test="handleStatus == 'COMPLETED'">CURRENT_TIMESTAMP</when>
                     <otherwise>NULL</otherwise>
                 </choose>)
+    </insert>
+    <select id="listHandling" resultType="map">
+        SELECT h.id, h.handle_status AS handleStatus, h.handle_result AS handleResult,
+               h.complete_time AS completeTime, h.create_time AS createTime,
+               u.real_name AS workerName
+        FROM repair_handling h
+        JOIN sys_user u ON u.id = h.worker_id
+        WHERE h.order_id = #{orderId}
+        ORDER BY h.create_time DESC
+    </select>
+    <select id="findEvaluation" resultType="map">
+        SELECT id, order_id AS orderId, student_id AS studentId, rating, comment,
+               create_time AS createTime
+        FROM repair_evaluation
+        WHERE order_id = #{orderId}
+        LIMIT 1
+    </select>
+    <insert id="insertEvaluation">
+        INSERT INTO repair_evaluation (order_id, student_id, rating, comment)
+        VALUES (#{orderId}, #{studentId}, #{rating}, #{comment})
     </insert>
 </mapper>

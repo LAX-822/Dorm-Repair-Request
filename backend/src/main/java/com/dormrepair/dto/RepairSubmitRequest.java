@@ -14,7 +14,9 @@ public class RepairSubmitRequest {
     @NotBlank @Size(max = 1000)
     private String description;
     @NotBlank
+    @Size(max = 30, message = "报修分类不能超过 30 个字符")
     private String category;
+    @Size(max = 20, message = "紧急程度参数无效")
     private String urgency = "NORMAL";
 
     public Long getBuildingId() { return buildingId; }

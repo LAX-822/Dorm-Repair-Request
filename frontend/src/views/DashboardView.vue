@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
+  ArrowRight,
   CircleCheck,
   Connection,
   Refresh,
@@ -45,11 +46,11 @@ const roleDescription = computed(() => {
 const roleSubtitle = computed(() => {
   switch (auth.role) {
     case 'STUDENT':
-      return '你的账号已经接入宿舍报修系统，后续可以在这里提交报修并跟踪处理进度。'
+      return '你可以在工单管理中提交报修、查看处理进度，并在完工后评价服务。'
     case 'WORKER':
-      return '你的账号已经接入宿舍报修系统，后续可以在这里接收并处理维修工单。'
+      return '你可以在维修工单中处理已分配的工单，查看处理记录并填写完工说明。'
     case 'ADMIN':
-      return '你的账号已经接入宿舍报修系统，后续可以在这里查看工单总览并管理用户。'
+      return '你可以在工单管理中完成派单、改派或取消，并在管理员控制台管理用户与分类。'
     default:
       return '欢迎使用 DormCare 宿舍报修系统。'
   }
@@ -96,25 +97,25 @@ const roadmap = [
   {
     index: '01',
     title: '故障报修',
-    description: '学生选择故障类型、填写位置与问题描述，并上传现场图片。',
+    description: '学生选择宿舍与故障分类，填写问题描述，提交后即可跟踪进度。',
     icon: Tools,
   },
   {
     index: '02',
     title: '工单派发',
-    description: '管理员查看报修工单，按故障类型与区域指派维修人员。',
+    description: '管理员查看全部工单，为待处理工单指派维修人员，支持已分配工单改派。',
     icon: Tickets,
   },
   {
     index: '03',
     title: '维修处理',
-    description: '维修员接单上门，记录处理过程与维修结果。',
+    description: '维修员记录处理中或已完成状态与维修说明，完工后仍可回看历史工单。',
     icon: Setting,
   },
   {
     index: '04',
     title: '完工评价',
-    description: '学生确认维修完成并进行评价，形成宿舍服务闭环。',
+    description: '学生对已完成工单进行 1 到 5 星评分并填写评价，每张工单可评价一次。',
     icon: CircleCheck,
   },
 ]
@@ -173,20 +174,24 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <!-- 第一阶段完成提示 -->
+    <!-- 核心流程提示 -->
     <section class="hero-card">
       <div class="hero-copy">
-        <p class="hero-eyebrow">PHASE 01 · READY</p>
-        <h3>基础登录与前后端连接已就绪</h3>
+        <p class="hero-eyebrow">SERVICE FLOW · READY</p>
+        <h3>报修全流程已上线</h3>
         <p class="hero-text">
-          账号密码校验、JWT 会话、路由守卫与数据库联通均已打通。后续的报修申请与工单流转，将在此基础上继续开发。
+          从学生提交报修，到管理员派单、维修员处理，再到学生完成评价，核心业务闭环已经打通；登录、会话保持、权限校验与系统状态检测持续运行。
         </p>
         <div class="hero-tags">
-          <span><el-icon><CircleCheck /></el-icon>登录认证</span>
-          <span><el-icon><CircleCheck /></el-icon>JWT 会话</span>
-          <span><el-icon><CircleCheck /></el-icon>路由守卫</span>
-          <span><el-icon><CircleCheck /></el-icon>数据联通</span>
+          <span><el-icon><CircleCheck /></el-icon>在线报修</span>
+          <span><el-icon><CircleCheck /></el-icon>派单流转</span>
+          <span><el-icon><CircleCheck /></el-icon>维修记录</span>
+          <span><el-icon><CircleCheck /></el-icon>完工评价</span>
         </div>
+        <router-link :to="{ name: 'repairs' }" class="hero-action">
+          <span>{{ auth.role === 'STUDENT' ? '去提交报修' : auth.role === 'WORKER' ? '查看维修工单' : '进入工单管理' }}</span>
+          <el-icon><ArrowRight /></el-icon>
+        </router-link>
       </div>
 
       <div class="hero-visual" aria-hidden="true">
@@ -289,13 +294,13 @@ onBeforeUnmount(() => {
       </article>
     </section>
 
-    <!-- 后续路线 -->
+    <!-- 已上线功能 -->
     <section class="panel roadmap-panel">
       <header class="panel-head">
         <span class="panel-icon"><el-icon><Tickets /></el-icon></span>
         <div>
-          <h3>后续开发路线</h3>
-          <p>围绕“报修—派单—维修—评价”逐步上线</p>
+          <h3>已上线功能</h3>
+          <p>围绕“报修—派单—维修—评价”的服务闭环</p>
         </div>
       </header>
 
@@ -307,7 +312,7 @@ onBeforeUnmount(() => {
           </div>
           <h4>{{ item.title }}</h4>
           <p>{{ item.description }}</p>
-          <span class="roadmap-status">待开发</span>
+          <span class="roadmap-status">已上线</span>
         </article>
       </div>
     </section>
@@ -480,6 +485,28 @@ onBeforeUnmount(() => {
 .hero-tags .el-icon {
   font-size: 13px;
   color: var(--amber-500);
+}
+
+.hero-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 15px;
+  margin-top: 20px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-900);
+  background: linear-gradient(135deg, #f8ca84 0%, #eaa844 100%);
+  border-radius: 10px;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease;
+}
+
+.hero-action:hover {
+  filter: brightness(1.03);
+  transform: translateY(-1px);
 }
 
 .hero-visual {
@@ -904,9 +931,10 @@ onBeforeUnmount(() => {
   padding: 3px 8px;
   margin-top: 14px;
   font-size: 10.5px;
-  color: #8a9b9e;
-  background: #fff;
-  border: 1px solid #e7eeeb;
+  font-weight: 600;
+  color: #187c62;
+  background: #eaf6f2;
+  border: 1px solid #cfe6de;
   border-radius: 999px;
 }
 
@@ -955,7 +983,7 @@ onBeforeUnmount(() => {
   }
 
   .hero-visual {
-    flex-basis: 140px;
+    display: none;
   }
 
   .hero-ring-outer {
@@ -988,10 +1016,6 @@ onBeforeUnmount(() => {
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-  }
-
-  .hero-visual {
-    display: none;
   }
 
   .hero-card {

@@ -58,6 +58,10 @@ async function submitUser() {
     ElMessage.warning('请填写账号、密码和姓名')
     return
   }
+  if (userForm.password.length < 6) {
+    ElMessage.warning('密码长度至少为 6 位')
+    return
+  }
   try {
     await createAdminUser({ ...userForm })
     ElMessage.success('用户创建成功')
@@ -132,7 +136,25 @@ onMounted(loadAdminData)
       <article><span>工单总数</span><strong>{{ stats.orders || 0 }}</strong></article>
       <article><span>处理中</span><strong>{{ stats.processing || 0 }}</strong></article>
       <article><span>已完成</span><strong>{{ stats.completed || 0 }}</strong></article>
+      <article><span>已取消</span><strong>{{ stats.cancelled || 0 }}</strong></article>
     </section>
+
+    <el-card class="chart-card">
+      <template #header>工单状态分布</template>
+      <div class="status-chart">
+        <div v-for="item in [
+          { label: '已提交', value: stats.submitted || 0 },
+          { label: '已分配', value: stats.assigned || 0 },
+          { label: '处理中', value: stats.processing || 0 },
+          { label: '已完成', value: stats.completed || 0 },
+          { label: '已取消', value: stats.cancelled || 0 },
+        ]" :key="item.label" class="chart-row">
+          <span>{{ item.label }}</span>
+          <div class="chart-track"><i :style="{ width: `${Math.max(item.value ? 8 : 0, item.value / Math.max(stats.orders || 1, 1) * 100)}%` }"></i></div>
+          <strong>{{ item.value }}</strong>
+        </div>
+      </div>
+    </el-card>
 
     <el-card>
       <el-tabs v-model="activeTab">
@@ -169,7 +191,10 @@ onMounted(loadAdminData)
         </el-tab-pane>
 
         <el-tab-pane label="分类管理" name="categories">
-          <div class="tab-actions"><el-button type="primary" @click="openCategory()">新增分类</el-button></div>
+          <div class="tab-actions">
+            <span class="tab-tip">被工单使用的分类不能删除，请改为停用；分类改名会同步历史工单。</span>
+            <el-button type="primary" @click="openCategory()">新增分类</el-button>
+          </div>
           <el-table :data="categories" v-loading="loading">
             <el-table-column prop="name" label="分类名称" width="150" />
             <el-table-column prop="description" label="说明" min-width="240" />
@@ -189,19 +214,19 @@ onMounted(loadAdminData)
 
     <el-dialog v-model="userDialog" title="新增用户" width="520px">
       <el-form label-position="top">
-        <el-form-item label="账号"><el-input v-model="userForm.username" /></el-form-item>
-        <el-form-item label="密码"><el-input v-model="userForm.password" type="password" show-password /></el-form-item>
-        <el-form-item label="姓名"><el-input v-model="userForm.realName" /></el-form-item>
+        <el-form-item label="账号"><el-input v-model="userForm.username" maxlength="50" /></el-form-item>
+        <el-form-item label="密码"><el-input v-model="userForm.password" type="password" show-password maxlength="50" placeholder="6 到 50 位" /></el-form-item>
+        <el-form-item label="姓名"><el-input v-model="userForm.realName" maxlength="50" /></el-form-item>
         <el-form-item label="角色"><el-select v-model="userForm.role" style="width:100%"><el-option label="管理员" value="ADMIN" /><el-option label="学生" value="STUDENT" /><el-option label="维修员" value="WORKER" /></el-select></el-form-item>
-        <el-form-item label="手机号"><el-input v-model="userForm.phone" /></el-form-item>
+        <el-form-item label="手机号"><el-input v-model="userForm.phone" maxlength="20" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="userDialog=false">取消</el-button><el-button type="primary" @click="submitUser">创建</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="categoryDialog" :title="editingCategory ? '编辑分类' : '新增分类'" width="460px">
       <el-form label-position="top">
-        <el-form-item label="分类名称"><el-input v-model="categoryForm.name" /></el-form-item>
-        <el-form-item label="说明"><el-input v-model="categoryForm.description" type="textarea" :rows="3" /></el-form-item>
+        <el-form-item label="分类名称"><el-input v-model="categoryForm.name" maxlength="30" show-word-limit /></el-form-item>
+        <el-form-item label="说明"><el-input v-model="categoryForm.description" type="textarea" :rows="3" maxlength="200" show-word-limit /></el-form-item>
         <el-form-item label="状态"><el-radio-group v-model="categoryForm.status"><el-radio :value="1">启用</el-radio><el-radio :value="0">停用</el-radio></el-radio-group></el-form-item>
       </el-form>
       <template #footer><el-button @click="categoryDialog=false">取消</el-button><el-button type="primary" @click="submitCategory">保存</el-button></template>
@@ -214,11 +239,18 @@ onMounted(loadAdminData)
 .page-heading { display: flex; align-items: center; justify-content: space-between; }
 .page-heading h2 { margin: 4px 0 0; }
 .page-heading span { color: #718078; font-size: 13px; }
-.stats-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.stats-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .stats-grid article { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid #e3ebe7; border-radius: 12px; background: #fff; }
 .stats-grid span { color: #718078; font-size: 13px; }
 .stats-grid strong { color: #16343b; font-size: 24px; }
-.tab-actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.tab-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.tab-tip { font-size: 12px; line-height: 1.6; color: #7a8c90; }
+.chart-card { border-radius: 14px; }
+.status-chart { display: grid; gap: 12px; }
+.chart-row { display: grid; grid-template-columns: 70px 1fr 36px; align-items: center; gap: 12px; }
+.chart-track { height: 12px; overflow: hidden; border-radius: 999px; background: #edf2ef; }
+.chart-track i { display: block; height: 100%; min-width: 0; border-radius: inherit; background: #147a6e; }
+.chart-row strong { text-align: right; }
 @media (max-width: 900px) { .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

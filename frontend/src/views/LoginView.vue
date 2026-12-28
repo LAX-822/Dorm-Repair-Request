@@ -314,7 +314,7 @@ onBeforeUnmount(() => {
 
       <footer class="brand-foot">
         <span>© 2026 DormCare · 学生宿舍报修系统</span>
-        <span>PHASE 01 · 基础版</span>
+        <span>SMART CAMPUS · 2026</span>
       </footer>
     </section>
 

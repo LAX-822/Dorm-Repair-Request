@@ -8,6 +8,10 @@ export function getRooms(buildingId) {
   return http.get('/repairs/rooms', { params: { buildingId } })
 }
 
+export function getCategories() {
+  return http.get('/repairs/categories')
+}
+
 export function getWorkers() {
   return http.get('/repairs/workers')
 }
@@ -24,8 +28,24 @@ export function getRepairStats() {
   return http.get('/repairs/stats')
 }
 
+export function suggestRepair(payload) {
+  return http.post('/repairs/suggest', payload)
+}
+
 export function getRepairDetail(id) {
   return http.get(`/repairs/${id}`)
+}
+
+export function getRepairHandling(id) {
+  return http.get(`/repairs/${id}/handling`)
+}
+
+export function getRepairEvaluation(id) {
+  return http.get(`/repairs/${id}/evaluation`)
+}
+
+export function evaluateRepair(id, payload) {
+  return http.post(`/repairs/${id}/evaluation`, payload)
 }
 
 export function assignRepair(id, payload) {
@@ -34,4 +54,8 @@ export function assignRepair(id, payload) {
 
 export function handleRepair(id, payload) {
   return http.post(`/repairs/${id}/handle`, payload)
+}
+
+export function cancelRepair(id) {
+  return http.post(`/repairs/${id}/cancel`)
 }

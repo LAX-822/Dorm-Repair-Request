@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface RepairMapper {
@@ -17,9 +18,14 @@ public interface RepairMapper {
     DormRoom findRoom(@Param("roomId") Long roomId);
     List<User> listWorkers();
     List<RepairCategory> listCategories();
+    List<RepairCategory> listEnabledCategories();
+    RepairCategory findCategoryByName(@Param("name") String name);
+    RepairCategory findCategoryById(@Param("id") Long id);
     int insertCategory(RepairCategory category);
     int updateCategory(RepairCategory category);
     int deleteCategory(@Param("id") Long id);
+    long countOrdersByCategory(@Param("category") String category);
+    int renameOrdersCategory(@Param("oldName") String oldName, @Param("newName") String newName);
 
     int insertOrder(RepairOrder order);
     RepairOrder findById(@Param("id") Long id);
@@ -44,4 +50,10 @@ public interface RepairMapper {
                        @Param("workerId") Long workerId,
                        @Param("handleStatus") String handleStatus,
                        @Param("handleResult") String handleResult);
+    List<Map<String, Object>> listHandling(@Param("orderId") Long orderId);
+    Map<String, Object> findEvaluation(@Param("orderId") Long orderId);
+    int insertEvaluation(@Param("orderId") Long orderId,
+                         @Param("studentId") Long studentId,
+                         @Param("rating") Integer rating,
+                         @Param("comment") String comment);
 }

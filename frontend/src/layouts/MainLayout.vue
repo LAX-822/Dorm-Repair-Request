@@ -23,6 +23,7 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const sidebarOpen = ref(false)
+const pageTitle = computed(() => route.meta.title || '工作台')
 
 const repairNavItems = computed(() => {
   switch (auth.role) {
@@ -88,7 +89,13 @@ async function handleUserCommand(command) {
 
       <nav class="side-nav">
         <p class="nav-label">工作台</p>
-        <router-link :to="{ name: 'dashboard' }" class="nav-item" active-class="is-active">
+        <router-link
+          :to="{ name: 'dashboard' }"
+          class="nav-item"
+          active-class="is-active"
+          title="工作台"
+          aria-label="工作台"
+        >
           <el-icon><House /></el-icon>
           <span>工作台</span>
         </router-link>
@@ -103,6 +110,8 @@ async function handleUserCommand(command) {
             :to="{ name: item.route }"
             class="nav-item"
             active-class="is-active"
+            :title="item.label"
+            :aria-label="item.label"
           >
             <el-icon><component :is="item.icon" /></el-icon>
             <span>{{ item.label }}</span>
@@ -112,9 +121,9 @@ async function handleUserCommand(command) {
 
       <div class="sidebar-foot">
         <div class="phase-card">
-          <span class="phase-tag">PHASE 01</span>
-          <strong>账号与连接</strong>
-          <p>登录认证、会话保持与前后端联调已经就绪。</p>
+          <span class="phase-tag">SERVICE FLOW</span>
+          <strong>报修闭环已上线</strong>
+          <p>登录、报修、派单、处理、评价等功能均已就绪。</p>
         </div>
         <p class="sidebar-copy">© 2026 DormCare</p>
       </div>
@@ -131,14 +140,14 @@ async function handleUserCommand(command) {
           </button>
           <div class="topbar-heading">
             <span class="topbar-kicker">学生宿舍报修系统</span>
-            <h1 class="topbar-title">工作台</h1>
+            <h1 class="topbar-title">{{ pageTitle }}</h1>
           </div>
         </div>
 
         <div class="topbar-right">
           <span class="phase-chip">
             <i aria-hidden="true"></i>
-            第一阶段 · 基础版
+            核心功能 · 已上线
           </span>
 
           <el-dropdown trigger="click" placement="bottom-end" @command="handleUserCommand">
@@ -168,6 +177,7 @@ async function handleUserCommand(command) {
 
 <style scoped>
 .app-shell {
+  --sidebar-width: 252px;
   min-height: 100vh;
   background: #f2f5f3;
 }
@@ -179,7 +189,7 @@ async function handleUserCommand(command) {
   z-index: 50;
   display: flex;
   flex-direction: column;
-  width: 252px;
+  width: var(--sidebar-width);
   padding: 26px 16px 20px;
   overflow-y: auto;
   color: #eaf2ef;
@@ -370,7 +380,7 @@ a.nav-item:hover {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  margin-left: 252px;
+  margin-left: var(--sidebar-width);
 }
 
 .topbar {
@@ -524,7 +534,62 @@ a.nav-item:hover {
   margin: 0 auto;
 }
 
-@media (max-width: 1024px) {
+/* ---------- 中等宽度（笔记本缩放、窄窗口、平板横屏）：侧边栏收成图标栏，保持可见 ---------- */
+@media (min-width: 641px) and (max-width: 1180px) {
+  .app-shell {
+    --sidebar-width: 78px;
+  }
+
+  .sidebar {
+    padding: 22px 12px 18px;
+  }
+
+  .sidebar::after {
+    display: none;
+  }
+
+  .sidebar-head {
+    justify-content: center;
+    padding: 0 0 22px;
+  }
+
+  .sidebar-wordmark,
+  .nav-label,
+  .nav-item > span,
+  .sidebar-foot {
+    display: none;
+  }
+
+  .side-nav {
+    align-items: center;
+    gap: 8px;
+  }
+
+  .nav-item,
+  .nav-item:visited {
+    justify-content: center;
+    width: 48px;
+    height: 46px;
+    padding: 0;
+    gap: 0;
+    border-radius: 14px;
+  }
+
+  .nav-item .el-icon {
+    font-size: 19px;
+  }
+
+  .nav-item.is-active {
+    box-shadow: inset 0 0 0 1px rgba(242, 180, 90, 0.24);
+  }
+
+  .sidebar-mask {
+    display: none;
+  }
+}
+
+/* ---------- 小屏：侧边栏改为抽屉，通过左上角按钮打开 ---------- */
+@media (max-width: 640px) {
   .sidebar {
     box-shadow: 24px 0 60px rgba(4, 18, 24, 0.25);
     transform: translateX(-100%);

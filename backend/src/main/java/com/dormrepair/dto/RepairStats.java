@@ -6,6 +6,7 @@ public class RepairStats {
     private long assigned;
     private long processing;
     private long completed;
+    private long cancelled;
 
     public long getTotal() { return total; }
     public void setTotal(long total) { this.total = total; }
@@ -17,4 +18,6 @@ public class RepairStats {
     public void setProcessing(long processing) { this.processing = processing; }
     public long getCompleted() { return completed; }
     public void setCompleted(long completed) { this.completed = completed; }
+    public long getCancelled() { return cancelled; }
+    public void setCancelled(long cancelled) { this.cancelled = cancelled; }
 }

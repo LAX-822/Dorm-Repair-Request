@@ -1,10 +1,12 @@
 package com.dormrepair.dto;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public class RepairAssignRequest {
     @NotNull
     private Long workerId;
+    @Size(max = 500, message = "分配备注不能超过 500 个字符")
     private String remark;
 
     public Long getWorkerId() { return workerId; }

@@ -1,5 +1,5 @@
 -- =============================================================
--- 学生宿舍报修系统 - 数据库初始化脚本（第一阶段）
+-- 学生宿舍报修系统 - 数据库初始化与联调种子脚本
 -- 适用版本：MySQL 8.0+
 -- 使用方式：
 --   mysql -h 127.0.0.1 -P 3306 -u root -p < sql/dorm_repair.sql
@@ -165,3 +165,57 @@ CREATE TABLE IF NOT EXISTS repair_handling (
     CONSTRAINT fk_repair_handling_order FOREIGN KEY (order_id) REFERENCES repair_order(id),
     CONSTRAINT fk_repair_handling_worker FOREIGN KEY (worker_id) REFERENCES sys_user(id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT='维修处理记录表';
+
+CREATE TABLE IF NOT EXISTS repair_evaluation (
+    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    order_id    BIGINT      NOT NULL COMMENT '工单',
+    student_id  BIGINT      NOT NULL COMMENT '评价学生',
+    rating      TINYINT     NOT NULL COMMENT '评分：1-5',
+    comment     VARCHAR(500) DEFAULT NULL COMMENT '评价内容',
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_repair_evaluation_order (order_id),
+    CONSTRAINT chk_repair_evaluation_rating CHECK (rating BETWEEN 1 AND 5),
+    CONSTRAINT fk_repair_evaluation_order FOREIGN KEY (order_id) REFERENCES repair_order(id),
+    CONSTRAINT fk_repair_evaluation_student FOREIGN KEY (student_id) REFERENCES sys_user(id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT='报修评价表';
+
+-- -------------------------------------------------------------
+-- 联调演示工单（覆盖各角色和工单状态）
+-- -------------------------------------------------------------
+INSERT IGNORE INTO repair_order
+    (id, order_no, student_id, building_id, room_id, title, description, category, urgency, status)
+VALUES
+    (1, 'RO-DEMO-0001', 2, 1, 1, '宿舍灯具不亮', '寝室主灯打开后没有反应，开关指示正常。', '水电', 'NORMAL', 'SUBMITTED'),
+    (2, 'RO-DEMO-0002', 2, 1, 1, '卫生间水龙头漏水', '水龙头关闭后仍持续滴水，需要检修。', '水电', 'HIGH', 'ASSIGNED'),
+    (3, 'RO-DEMO-0003', 3, 2, 3, '网络端口无法联网', '宿舍网线插入后设备无法获取 IP 地址。', '网络', 'NORMAL', 'PROCESSING'),
+    (4, 'RO-DEMO-0004', 2, 1, 2, '书桌抽屉滑轨松动', '书桌下方左侧抽屉滑轨松动，拉动时有异响。', '家具', 'LOW', 'COMPLETED'),
+    (5, 'RO-DEMO-0005', 3, 2, 4, '窗户关闭不严', '窗扇关闭后左上角仍有缝隙，存在漏风。', '门窗', 'NORMAL', 'COMPLETED');
+
+INSERT IGNORE INTO repair_assignment (order_id, worker_id, assigned_by, remark)
+VALUES
+    (2, 4, 1, '请优先检查水龙头阀芯'),
+    (3, 5, 1, '请检查宿舍网络端口和网线'),
+    (4, 4, 1, '请检查抽屉滑轨及固定螺丝'),
+    (5, 5, 1, '请检查窗扇和合页');
+
+INSERT INTO repair_handling (order_id, worker_id, handle_status, handle_result, complete_time)
+SELECT 3, 5, 'PROCESSING', '已到现场，正在核查墙面端口和交换机状态。', NULL
+WHERE NOT EXISTS (
+    SELECT 1 FROM repair_handling WHERE order_id = 3 AND worker_id = 5
+);
+
+INSERT INTO repair_handling (order_id, worker_id, handle_status, handle_result, complete_time)
+SELECT 4, 4, 'COMPLETED', '已紧固滑轨并测试抽屉开合，异响已消除。', CURRENT_TIMESTAMP
+WHERE NOT EXISTS (
+    SELECT 1 FROM repair_handling WHERE order_id = 4 AND worker_id = 4
+);
+
+INSERT INTO repair_handling (order_id, worker_id, handle_status, handle_result, complete_time)
+SELECT 5, 5, 'COMPLETED', '已调整合页与窗扇位置，关闭后无明显缝隙。', CURRENT_TIMESTAMP
+WHERE NOT EXISTS (
+    SELECT 1 FROM repair_handling WHERE order_id = 5 AND worker_id = 5
+);
+
+INSERT IGNORE INTO repair_evaluation (order_id, student_id, rating, comment)
+VALUES (5, 3, 5, '维修及时，处理结果很好。');

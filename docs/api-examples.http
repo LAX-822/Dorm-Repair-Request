@@ -1,14 +1,27 @@
-# 第一阶段接口调试示例
+# 学生宿舍报修系统接口调试示例
 # 适用于 VS Code REST Client、JetBrains HTTP Client 等工具。
-# 先执行“学生登录”，把响应里的 data.token 复制到下面的 @token，再调用需要登录的接口。
+#
+# 使用方式：
+# 1. 先执行“学生登录”“管理员登录”“维修员登录”，分别把响应中的 data.token 复制到下面的 Token 变量；
+# 2. 示例请求会修改数据，建议在本地演示库中执行，不要在生产库上直接运行。
 
 @host = http://127.0.0.1:8080
-@token = PASTE_TOKEN_HERE
+@studentToken = PASTE_STUDENT_TOKEN
+@adminToken = PASTE_ADMIN_TOKEN
+@workerToken = PASTE_WORKER_TOKEN
 
-### 健康检查（公开接口，同时检测数据库）
+### ============================================================
+### 公开接口
+### ============================================================
+
+### 健康检查（后端 + 数据库）
 GET {{host}}/api/health
 
-### 学生登录
+### ============================================================
+### 登录与当前用户
+### ============================================================
+
+### 学生登录（20241001 / 123456）
 POST {{host}}/api/auth/login
 Content-Type: application/json
 
@@ -17,13 +30,31 @@ Content-Type: application/json
   "password": "123456"
 }
 
-### 当前登录用户（需要 Bearer Token）
+### 管理员登录（admin / admin123）
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### 维修员登录（W1001 / 123456）
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "W1001",
+  "password": "123456"
+}
+
+### 当前登录用户
 GET {{host}}/api/auth/me
-Authorization: Bearer {{token}}
+Authorization: Bearer {{studentToken}}
 
 ### 退出登录（JWT 无状态，服务端不需要保存会话）
 POST {{host}}/api/auth/logout
-Authorization: Bearer {{token}}
+Authorization: Bearer {{studentToken}}
 
 ### 错误示例：密码错误（HTTP 401）
 POST {{host}}/api/auth/login
@@ -34,63 +65,262 @@ Content-Type: application/json
   "password": "wrong-password"
 }
 
-### 错误示例：参数校验失败（HTTP 400）
-POST {{host}}/api/auth/login
-Content-Type: application/json
+### ============================================================
+### 学生：报修
+### ============================================================
 
-{
-  "username": "",
-  "password": ""
-}
+### 可用的报修分类（启用中的分类，下拉框数据源）
+GET {{host}}/api/repairs/categories
+Authorization: Bearer {{studentToken}}
 
-### 报修功能（登录后替换 @token）
-
-### 获取楼栋
+### 宿舍楼
 GET {{host}}/api/repairs/buildings
-Authorization: Bearer {{token}}
+Authorization: Bearer {{studentToken}}
 
-### 获取房间（可传 buildingId）
+### 指定楼栋的房间（buildingId = 1）
 GET {{host}}/api/repairs/rooms?buildingId=1
-Authorization: Bearer {{token}}
+Authorization: Bearer {{studentToken}}
 
-### 学生提交报修
+### 提交报修
+# 字段：buildingId、roomId、title(<=100)、description(<=1000)、category(必须是启用分类)、urgency(LOW/NORMAL/HIGH)
 POST {{host}}/api/repairs
-Authorization: Bearer {{token}}
+Authorization: Bearer {{studentToken}}
 Content-Type: application/json
 
 {
   "buildingId": 1,
   "roomId": 1,
-  "title": "水龙头漏水",
-  "description": "卫生间水龙头持续滴水",
+  "title": "宿舍灯具不亮",
+  "description": "寝室主灯打开后没有反应，开关指示正常。",
   "category": "水电",
   "urgency": "NORMAL"
 }
 
-### 查看工单（按角色返回全部、本人或维修人员工单）
+### 本地规则辅助分类与描述整理
+POST {{host}}/api/repairs/suggest
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "title": "宿舍灯不亮",
+  "description": "走廊灯\n不亮"
+}
+
+### 我的报修列表
 GET {{host}}/api/repairs
-Authorization: Bearer {{token}}
+Authorization: Bearer {{studentToken}}
 
-### 管理员获取维修人员
+### 我的报修统计
+GET {{host}}/api/repairs/stats
+Authorization: Bearer {{studentToken}}
+
+### 工单详情（示例：种子工单 1）
+GET {{host}}/api/repairs/1
+Authorization: Bearer {{studentToken}}
+
+### 处理记录
+GET {{host}}/api/repairs/1/handling
+Authorization: Bearer {{studentToken}}
+
+### 评价内容（未评价时 data 为 null）
+# 工单 4 属于学生 20241001（当前 studentToken），已完成且尚未评价；种子评价在工单 5（属于 20241002）
+GET {{host}}/api/repairs/4/evaluation
+Authorization: Bearer {{studentToken}}
+
+### 取消自己的待受理工单（仅 SUBMITTED 状态可取消）
+# 若工单已被分配，需要由管理员取消
+POST {{host}}/api/repairs/1/cancel
+Authorization: Bearer {{studentToken}}
+
+### 评价已完成的工单（仅本人、仅 COMPLETED、仅一次）
+# 工单 4 属于学生 20241001，已完成且尚未评价；提交后再次执行会返回“该工单已经评价”
+POST {{host}}/api/repairs/4/evaluation
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "rating": 5,
+  "comment": "维修及时，处理结果很好。"
+}
+
+### ============================================================
+### 管理员：工单、用户、分类与统计
+### ============================================================
+
+### 全部工单列表
+GET {{host}}/api/repairs
+Authorization: Bearer {{adminToken}}
+
+### 全部工单统计
+GET {{host}}/api/repairs/stats
+Authorization: Bearer {{adminToken}}
+
+### 启用中的维修员
 GET {{host}}/api/repairs/workers
-Authorization: Bearer {{token}}
+Authorization: Bearer {{adminToken}}
 
-### 管理员分配维修人员
+### 分配待处理工单（仅 SUBMITTED）
 POST {{host}}/api/repairs/1/assign
-Authorization: Bearer {{token}}
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
   "workerId": 4,
-  "remark": "请尽快处理"
+  "remark": "请优先检查灯具线路"
 }
 
-### 维修人员记录处理（PROCESSING 或 COMPLETED）
-POST {{host}}/api/repairs/1/handle
-Authorization: Bearer {{token}}
+### 改派已分配工单（仅 ASSIGNED；处理中工单不允许改派）
+# 依赖上一步把工单 1 分配给 W1001；改派给 W1002（李师傅）
+POST {{host}}/api/repairs/1/assign
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "workerId": 5,
+  "remark": "改派给李师傅"
+}
+
+### 管理员取消工单（未完成、未取消的工单）
+# 依赖上一步工单 1 处于 ASSIGNED
+POST {{host}}/api/repairs/1/cancel
+Authorization: Bearer {{adminToken}}
+
+### 用户列表（不返回 password 字段）
+GET {{host}}/api/admin/users
+Authorization: Bearer {{adminToken}}
+
+### 新增用户（密码 6-50 位，账号唯一）
+POST {{host}}/api/admin/users
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "username": "20241003",
+  "password": "123456",
+  "realName": "新同学",
+  "role": "STUDENT",
+  "phone": "13800001003",
+  "email": "newstudent@dormrepair.local",
+  "gender": 0,
+  "status": 1
+}
+
+### 启用/停用账号（不能停用当前登录账号）
+PATCH {{host}}/api/admin/users/6/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": 1
+}
+
+### 分类列表（全部分类，包含停用）
+GET {{host}}/api/admin/categories
+Authorization: Bearer {{adminToken}}
+
+### 新增分类
+POST {{host}}/api/admin/categories
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "空调",
+  "description": "空调制冷、遥控及排水问题",
+  "status": 1
+}
+
+### 编辑分类（改名会同步历史工单；status=0 表示停用）
+PUT {{host}}/api/admin/categories/6
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "空调维修",
+  "description": "空调制冷、遥控及排水问题",
+  "status": 1
+}
+
+### 删除未被工单使用的分类（被使用时返回 400，请改为停用）
+DELETE {{host}}/api/admin/categories/6
+Authorization: Bearer {{adminToken}}
+
+### 管理员统计（含 cancelled）
+GET {{host}}/api/admin/stats
+Authorization: Bearer {{adminToken}}
+
+### ============================================================
+### 维修员：处理工单
+### ============================================================
+
+### 我的维修工单（含已完成/已取消的历史工单）
+GET {{host}}/api/repairs
+Authorization: Bearer {{workerToken}}
+
+### 我的工单统计
+GET {{host}}/api/repairs/stats
+Authorization: Bearer {{workerToken}}
+
+### 查看工单详情（仅当前分配维修员可看）
+GET {{host}}/api/repairs/2
+Authorization: Bearer {{workerToken}}
+
+### 记录“处理中”
+POST {{host}}/api/repairs/2/handle
+Authorization: Bearer {{workerToken}}
+Content-Type: application/json
+
+{
+  "handleStatus": "PROCESSING",
+  "handleResult": "已到现场，正在检查水龙头阀芯。"
+}
+
+### 记录“已完成”（handleResult 必填，最多 1000 字）
+POST {{host}}/api/repairs/2/handle
+Authorization: Bearer {{workerToken}}
 Content-Type: application/json
 
 {
   "handleStatus": "COMPLETED",
-  "handleResult": "已更换密封件并测试正常"
+  "handleResult": "已更换水龙头阀芯并测试无渗漏。"
+}
+
+### ============================================================
+### 权限与校验错误示例
+### ============================================================
+
+### 学生访问管理员接口（HTTP 403）
+GET {{host}}/api/admin/users
+Authorization: Bearer {{studentToken}}
+
+### 重复账号（HTTP 409）
+POST {{host}}/api/admin/users
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "username": "20241001",
+  "password": "123456",
+  "realName": "重复账号",
+  "role": "STUDENT"
+}
+
+### 已完成工单填写空维修说明（HTTP 400，需使用该工单当前分配的维修员）
+POST {{host}}/api/repairs/2/handle
+Authorization: Bearer {{workerToken}}
+Content-Type: application/json
+
+{
+  "handleStatus": "COMPLETED",
+  "handleResult": ""
+}
+
+### 评分越界（HTTP 400）
+# 请求参数校验先于归属/重复评价检查，因此使用已完成工单 4 即可验证评分范围校验
+POST {{host}}/api/repairs/4/evaluation
+Authorization: Bearer {{studentToken}}
+Content-Type: application/json
+
+{
+  "rating": 6,
+  "comment": "评分越界"
 }

@@ -1,5 +1,7 @@
 package com.dormrepair.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.time.LocalDateTime;
 
 /**
@@ -10,6 +12,7 @@ public class User {
     private Long id;
     private String username;
     /** BCrypt 密文，禁止明文存储或直接返回给前端 */
+    @JsonIgnore
     private String password;
     private String realName;
     /** ADMIN / STUDENT / WORKER */
