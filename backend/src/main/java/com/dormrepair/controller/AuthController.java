@@ -1,6 +1,7 @@
 package com.dormrepair.controller;
 
 import com.dormrepair.common.ApiResponse;
+import com.dormrepair.dto.ChangePasswordRequest;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
 import com.dormrepair.dto.UserInfo;
@@ -47,5 +48,14 @@ public class AuthController {
     @PostMapping("/logout")
     public ApiResponse<Void> logout() {
         return ApiResponse.success("已退出登录", null);
+    }
+
+    /**
+     * 修改当前登录用户密码。
+     */
+    @PostMapping("/change-password")
+    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(request);
+        return ApiResponse.success("密码修改成功，下次登录请使用新密码", null);
     }
 }

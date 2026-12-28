@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -7,6 +7,7 @@ import {
   Close,
   Document,
   House,
+  Key,
   Menu,
   SwitchButton,
   Tickets,
@@ -16,6 +17,7 @@ import {
 } from '@element-plus/icons-vue'
 
 import BrandMark from '@/components/BrandMark.vue'
+import { changePassword } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
@@ -23,6 +25,34 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const sidebarOpen = ref(false)
+const passwordDialog = ref(false)
+const changingPassword = ref(false)
+const passwordFormRef = ref(null)
+const passwordForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+})
+const passwordRules = {
+  oldPassword: [{ required: true, message: '请输入原密码', trigger: 'blur' }],
+  newPassword: [
+    { required: true, message: '请输入新密码', trigger: 'blur' },
+    { min: 6, max: 50, message: '新密码长度需在 6 到 50 位之间', trigger: 'blur' },
+  ],
+  confirmPassword: [
+    { required: true, message: '请再次输入新密码', trigger: 'blur' },
+    {
+      validator: (_rule, value, callback) => {
+        if (value !== passwordForm.newPassword) {
+          callback(new Error('两次输入的新密码不一致'))
+        } else {
+          callback()
+        }
+      },
+      trigger: 'blur',
+    },
+  ],
+}
 const pageTitle = computed(() => route.meta.title || '工作台')
 
 const repairNavItems = computed(() => {
@@ -52,7 +82,40 @@ watch(
   },
 )
 
+function openPasswordDialog() {
+  passwordForm.oldPassword = ''
+  passwordForm.newPassword = ''
+  passwordForm.confirmPassword = ''
+  passwordDialog.value = true
+}
+
+async function submitPasswordChange() {
+  if (!passwordFormRef.value) return
+  try {
+    await passwordFormRef.value.validate()
+  } catch {
+    return
+  }
+  changingPassword.value = true
+  try {
+    await changePassword({
+      oldPassword: passwordForm.oldPassword,
+      newPassword: passwordForm.newPassword,
+    })
+    ElMessage.success('密码修改成功，下次登录请使用新密码')
+    passwordDialog.value = false
+  } catch (error) {
+    ElMessage.error(error?.message || '密码修改失败')
+  } finally {
+    changingPassword.value = false
+  }
+}
+
 async function handleUserCommand(command) {
+  if (command === 'password') {
+    openPasswordDialog()
+    return
+  }
   if (command !== 'logout') return
 
   try {
@@ -161,7 +224,8 @@ async function handleUserCommand(command) {
             </button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="logout" :icon="SwitchButton">退出登录</el-dropdown-item>
+                <el-dropdown-item command="password" :icon="Key">修改密码</el-dropdown-item>
+                <el-dropdown-item command="logout" :icon="SwitchButton" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -172,6 +236,24 @@ async function handleUserCommand(command) {
         <router-view />
       </main>
     </div>
+
+    <el-dialog v-model="passwordDialog" title="修改登录密码" width="420px" destroy-on-close>
+      <el-form ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" label-position="top">
+        <el-form-item label="原密码" prop="oldPassword">
+          <el-input v-model="passwordForm.oldPassword" type="password" show-password placeholder="请输入当前密码" />
+        </el-form-item>
+        <el-form-item label="新密码" prop="newPassword">
+          <el-input v-model="passwordForm.newPassword" type="password" show-password placeholder="6 到 50 位" />
+        </el-form-item>
+        <el-form-item label="确认新密码" prop="confirmPassword">
+          <el-input v-model="passwordForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="passwordDialog = false">取消</el-button>
+        <el-button type="primary" :loading="changingPassword" @click="submitPasswordChange">确认修改</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

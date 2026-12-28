@@ -2,7 +2,9 @@ package com.dormrepair.controller;
 
 import com.dormrepair.common.ApiResponse;
 import com.dormrepair.common.BusinessException;
+import com.dormrepair.dto.ResetPasswordRequest;
 import com.dormrepair.dto.UserCreateRequest;
+import com.dormrepair.dto.UserUpdateRequest;
 import com.dormrepair.entity.RepairCategory;
 import com.dormrepair.entity.User;
 import com.dormrepair.mapper.RepairMapper;
@@ -91,6 +93,48 @@ public class AdminController {
         }
         userMapper.updateStatus(id, status);
         return ApiResponse.success("账号状态已更新", null);
+    }
+
+    @PutMapping("/users/{id}")
+    public ApiResponse<User> updateUser(@PathVariable Long id,
+                                        @Valid @RequestBody UserUpdateRequest request,
+                                        @AuthenticationPrincipal UserPrincipal principal) {
+        User existing = userMapper.findById(id);
+        if (existing == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        if (principal.getId().equals(id) && !"ADMIN".equals(request.getRole())) {
+            throw new BusinessException(400, "不能修改当前登录管理员自己的角色");
+        }
+        existing.setRealName(request.getRealName().trim());
+        existing.setRole(request.getRole());
+        existing.setPhone(trimToNull(request.getPhone()));
+        existing.setEmail(trimToNull(request.getEmail()));
+        existing.setGender(request.getGender() == null ? existing.getGender() : request.getGender());
+        existing.setBuildingName("STUDENT".equals(request.getRole()) ? trimToNull(request.getBuildingName()) : null);
+        existing.setRoomNo("STUDENT".equals(request.getRole()) ? trimToNull(request.getRoomNo()) : null);
+        userMapper.updateUser(existing);
+        User updated = userMapper.findById(id);
+        updated.setPassword(null);
+        return ApiResponse.success("用户信息已更新", updated);
+    }
+
+    @PostMapping("/users/{id}/reset-password")
+    public ApiResponse<Void> resetUserPassword(@PathVariable Long id,
+                                               @Valid @RequestBody(required = false) ResetPasswordRequest request) {
+        User existing = userMapper.findById(id);
+        if (existing == null) {
+            throw new BusinessException(404, "用户不存在");
+        }
+        String rawPassword = request == null ? null : trimToNull(request.newPassword());
+        if (rawPassword == null) {
+            rawPassword = "123456";
+        }
+        if (rawPassword.length() < 6 || rawPassword.length() > 50) {
+            throw new BusinessException(400, "新密码长度需在 6 到 50 位之间");
+        }
+        userMapper.updatePassword(id, passwordEncoder.encode(rawPassword));
+        return ApiResponse.success("密码已重置", null);
     }
 
     @GetMapping("/categories")

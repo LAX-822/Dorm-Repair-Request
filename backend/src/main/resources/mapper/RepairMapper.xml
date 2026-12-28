@@ -11,6 +11,7 @@
         <result column="description" property="description"/>
         <result column="category" property="category"/>
         <result column="urgency" property="urgency"/>
+        <result column="images" property="images"/>
         <result column="status" property="status"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
@@ -23,7 +24,7 @@
 
     <sql id="RepairOrderSelect">
         SELECT o.id, o.order_no, o.student_id, o.building_id, o.room_id, o.title, o.description,
-               o.category, o.urgency, o.status, o.create_time, o.update_time,
+               o.category, o.urgency, o.images, o.status, o.create_time, o.update_time,
                s.real_name AS student_name, b.name AS building_name, r.room_no,
                a.worker_id, w.real_name AS worker_name
         FROM repair_order o
@@ -84,9 +85,9 @@
 
     <insert id="insertOrder" parameterType="com.dormrepair.entity.RepairOrder" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO repair_order
-            (order_no, student_id, building_id, room_id, title, description, category, urgency, status)
+            (order_no, student_id, building_id, room_id, title, description, category, urgency, images, status)
         VALUES
-            (#{orderNo}, #{studentId}, #{buildingId}, #{roomId}, #{title}, #{description}, #{category}, #{urgency}, 'SUBMITTED')
+            (#{orderNo}, #{studentId}, #{buildingId}, #{roomId}, #{title}, #{description}, #{category}, #{urgency}, #{images}, 'SUBMITTED')
     </insert>
     <select id="findById" resultMap="RepairOrderMap">
         <include refid="RepairOrderSelect"/> WHERE o.id = #{id}

@@ -254,6 +254,54 @@ class RepairServiceTest {
         assertEquals("走廊灯 不亮。", suggestion.getDescription());
     }
 
+    @Test
+    void submitRejectsInvalidImageUrl() {
+        UserPrincipal student = principal(2L, "STUDENT");
+        RepairSubmitRequest request = submitRequest("水电");
+        request.setImageUrls(java.util.List.of("https://evil.example/a.png"));
+        DormRoom room = new DormRoom();
+        room.setId(1L);
+        room.setBuildingId(1L);
+        when(repairMapper.findRoom(1L)).thenReturn(room);
+        when(repairMapper.findCategoryByName("水电")).thenReturn(category(1L, "水电", 1));
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> service.submit(request, student));
+
+        assertEquals(400, exception.getStatus());
+        verify(repairMapper, never()).insertOrder(any(RepairOrder.class));
+    }
+
+    @Test
+    void submitRejectsMoreThanFiveImages() {
+        UserPrincipal student = principal(2L, "STUDENT");
+        RepairSubmitRequest request = submitRequest("水电");
+        request.setImageUrls(java.util.List.of(
+                "/uploads/202612/1.png", "/uploads/202612/2.png", "/uploads/202612/3.png",
+                "/uploads/202612/4.png", "/uploads/202612/5.png", "/uploads/202612/6.png"));
+        DormRoom room = new DormRoom();
+        room.setId(1L);
+        room.setBuildingId(1L);
+        when(repairMapper.findRoom(1L)).thenReturn(room);
+        when(repairMapper.findCategoryByName("水电")).thenReturn(category(1L, "水电", 1));
+
+        BusinessException exception = assertThrows(BusinessException.class, () -> service.submit(request, student));
+
+        assertEquals(400, exception.getStatus());
+        verify(repairMapper, never()).insertOrder(any(RepairOrder.class));
+    }
+
+    @Test
+    void detailHydratesImageUrlsFromJson() {
+        UserPrincipal admin = principal(1L, "ADMIN");
+        RepairOrder order = order(20L, "SUBMITTED");
+        order.setImages("[\"/uploads/202612/a.png\",\"/uploads/202612/b.jpg\"]");
+        when(repairMapper.findById(20L)).thenReturn(order);
+
+        RepairOrder result = service.detail(20L, admin);
+
+        assertEquals(java.util.List.of("/uploads/202612/a.png", "/uploads/202612/b.jpg"), result.getImageUrls());
+    }
+
     private RepairOrder order(Long id, String status) {
         RepairOrder order = new RepairOrder();
         order.setId(id);

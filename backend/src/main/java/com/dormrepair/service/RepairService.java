@@ -14,9 +14,13 @@ import com.dormrepair.entity.User;
 import com.dormrepair.mapper.RepairMapper;
 import com.dormrepair.mapper.UserMapper;
 import com.dormrepair.security.UserPrincipal;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,12 +28,21 @@ import java.util.UUID;
 
 @Service
 public class RepairService {
+    private static final TypeReference<List<String>> STRING_LIST_TYPE = new TypeReference<>() {};
+
     private final RepairMapper repairMapper;
     private final UserMapper userMapper;
+    private final ObjectMapper objectMapper;
 
     public RepairService(RepairMapper repairMapper, UserMapper userMapper) {
+        this(repairMapper, userMapper, new ObjectMapper());
+    }
+
+    @Autowired
+    public RepairService(RepairMapper repairMapper, UserMapper userMapper, ObjectMapper objectMapper) {
         this.repairMapper = repairMapper;
         this.userMapper = userMapper;
+        this.objectMapper = objectMapper;
     }
 
     public List<DormBuilding> listBuildings() {
@@ -116,6 +129,8 @@ public class RepairService {
             throw new BusinessException(400, "请选择有效的报修分类");
         }
 
+        List<String> sanitizedImages = sanitizeImageUrls(request.getImageUrls());
+
         RepairOrder order = new RepairOrder();
         order.setOrderNo("RO" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT));
         order.setStudentId(principal.getId());
@@ -125,17 +140,20 @@ public class RepairService {
         order.setDescription(request.getDescription().trim());
         order.setCategory(categoryName);
         order.setUrgency(normalizeUrgency(request.getUrgency()));
+        order.setImages(serializeImages(sanitizedImages));
         repairMapper.insertOrder(order);
-        return repairMapper.findById(order.getId());
+        return hydrateOrder(repairMapper.findById(order.getId()));
     }
 
     public List<RepairOrder> list(UserPrincipal principal) {
-        return switch (principal.getRole()) {
+        List<RepairOrder> orders = switch (principal.getRole()) {
             case "STUDENT" -> repairMapper.listByStudent(principal.getId());
             case "WORKER" -> repairMapper.listByWorker(principal.getId());
             case "ADMIN" -> repairMapper.listAll();
             default -> throw new BusinessException(403, "当前角色不能查看工单");
         };
+        orders.forEach(this::hydrateOrder);
+        return orders;
     }
 
     public RepairOrder detail(Long orderId, UserPrincipal principal) {
@@ -148,7 +166,7 @@ public class RepairService {
             default -> false;
         };
         if (!allowed) throw new BusinessException(403, "不能查看该工单");
-        return order;
+        return hydrateOrder(order);
     }
 
     public RepairStats stats(UserPrincipal principal) {
@@ -260,7 +278,7 @@ public class RepairService {
         }
         repairMapper.insertAssignment(orderId, worker.getId(), principal.getId(), trimToNull(request.getRemark()));
         repairMapper.updateStatus(orderId, "ASSIGNED");
-        return repairMapper.findById(orderId);
+        return hydrateOrder(repairMapper.findById(orderId));
     }
 
     @Transactional
@@ -289,7 +307,7 @@ public class RepairService {
         }
         repairMapper.insertHandling(orderId, principal.getId(), handleStatus, result.isEmpty() ? null : result);
         repairMapper.updateStatus(orderId, handleStatus);
-        return repairMapper.findById(orderId);
+        return hydrateOrder(repairMapper.findById(orderId));
     }
 
     /**
@@ -316,7 +334,55 @@ public class RepairService {
             default -> throw new BusinessException(403, "没有权限取消工单");
         }
         repairMapper.updateStatus(orderId, "CANCELLED");
-        return repairMapper.findById(orderId);
+        return hydrateOrder(repairMapper.findById(orderId));
+    }
+
+    private RepairOrder hydrateOrder(RepairOrder order) {
+        if (order == null) {
+            return null;
+        }
+        order.setImageUrls(parseImages(order.getImages()));
+        return order;
+    }
+
+    private List<String> sanitizeImageUrls(List<String> imageUrls) {
+        if (imageUrls == null || imageUrls.isEmpty()) {
+            return Collections.emptyList();
+        }
+        if (imageUrls.size() > 5) {
+            throw new BusinessException(400, "最多上传 5 张现场图片");
+        }
+        return imageUrls.stream()
+                .filter(url -> url != null && !url.isBlank())
+                .map(String::trim)
+                .peek(url -> {
+                    if (!url.startsWith("/uploads/") || url.contains("..")) {
+                        throw new BusinessException(400, "包含无效的图片路径");
+                    }
+                })
+                .toList();
+    }
+
+    private String serializeImages(List<String> imageUrls) {
+        if (imageUrls == null || imageUrls.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(imageUrls);
+        } catch (Exception ex) {
+            throw new BusinessException(500, "图片数据保存失败");
+        }
+    }
+
+    private List<String> parseImages(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Collections.emptyList();
+        }
+        try {
+            return objectMapper.readValue(raw, STRING_LIST_TYPE);
+        } catch (Exception ex) {
+            return Collections.emptyList();
+        }
     }
 
     private String normalizeCategoryName(String name) {

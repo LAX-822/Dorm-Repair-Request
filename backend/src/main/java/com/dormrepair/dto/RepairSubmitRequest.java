@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.List;
+
 public class RepairSubmitRequest {
     @NotNull
     private Long buildingId;
@@ -18,6 +20,8 @@ public class RepairSubmitRequest {
     private String category;
     @Size(max = 20, message = "紧急程度参数无效")
     private String urgency = "NORMAL";
+    @Size(max = 5, message = "最多上传 5 张现场图片")
+    private List<String> imageUrls;
 
     public Long getBuildingId() { return buildingId; }
     public void setBuildingId(Long buildingId) { this.buildingId = buildingId; }
@@ -31,4 +35,6 @@ public class RepairSubmitRequest {
     public void setCategory(String category) { this.category = category; }
     public String getUrgency() { return urgency; }
     public void setUrgency(String urgency) { this.urgency = urgency; }
+    public List<String> getImageUrls() { return imageUrls; }
+    public void setImageUrls(List<String> imageUrls) { this.imageUrls = imageUrls; }
 }

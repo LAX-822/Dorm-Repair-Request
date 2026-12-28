@@ -8,19 +8,36 @@ import {
   getAdminCategories,
   getAdminStats,
   getAdminUsers,
+  resetAdminUserPassword,
   updateAdminCategory,
+  updateAdminUser,
   updateUserStatus,
 } from '@/api/admin'
+import { useAuthStore } from '@/stores/auth'
 
+const auth = useAuthStore()
 const activeTab = ref('users')
 const users = ref([])
 const categories = ref([])
 const stats = ref({})
 const loading = ref(false)
+const userFilters = reactive({ keyword: '', role: '', status: '' })
+
+const filteredUsers = computed(() => users.value.filter((user) => {
+  const kw = userFilters.keyword.trim().toLowerCase()
+  const matchesKw = !kw || [user.username, user.realName, user.phone, user.buildingName, user.roomNo]
+    .some((value) => String(value || '').toLowerCase().includes(kw))
+  const matchesRole = !userFilters.role || user.role === userFilters.role
+  const matchesStatus = userFilters.status === '' || user.status === userFilters.status
+  return matchesKw && matchesRole && matchesStatus
+}))
 const workers = computed(() => users.value.filter((user) => user.role === 'WORKER'))
+
 const userDialog = ref(false)
+const editingUser = ref(null)
 const categoryDialog = ref(false)
 const editingCategory = ref(null)
+
 const userForm = reactive({
   username: '',
   password: '',
@@ -29,6 +46,8 @@ const userForm = reactive({
   phone: '',
   email: '',
   gender: 0,
+  buildingName: '',
+  roomNo: '',
   status: 1,
 })
 const categoryForm = reactive({ name: '', description: '', status: 1 })
@@ -53,23 +72,83 @@ async function loadAdminData() {
   }
 }
 
+function openCreateUser() {
+  editingUser.value = null
+  Object.assign(userForm, {
+    username: '',
+    password: '',
+    realName: '',
+    role: 'STUDENT',
+    phone: '',
+    email: '',
+    gender: 0,
+    buildingName: '',
+    roomNo: '',
+    status: 1,
+  })
+  userDialog.value = true
+}
+
+function openEditUser(row) {
+  editingUser.value = row
+  Object.assign(userForm, {
+    username: row.username || '',
+    password: '',
+    realName: row.realName || '',
+    role: row.role || 'STUDENT',
+    phone: row.phone || '',
+    email: row.email || '',
+    gender: row.gender ?? 0,
+    buildingName: row.buildingName || '',
+    roomNo: row.roomNo || '',
+    status: row.status ?? 1,
+  })
+  userDialog.value = true
+}
+
 async function submitUser() {
-  if (!userForm.username || !userForm.password || !userForm.realName) {
-    ElMessage.warning('请填写账号、密码和姓名')
+  if (!editingUser.value) {
+    if (!userForm.username.trim() || !userForm.password || !userForm.realName.trim()) {
+      ElMessage.warning('请填写账号、密码和姓名')
+      return
+    }
+    if (userForm.password.length < 6) {
+      ElMessage.warning('密码长度至少为 6 位')
+      return
+    }
+  } else if (!userForm.realName.trim()) {
+    ElMessage.warning('请填写姓名')
     return
   }
-  if (userForm.password.length < 6) {
-    ElMessage.warning('密码长度至少为 6 位')
-    return
-  }
+
   try {
-    await createAdminUser({ ...userForm })
-    ElMessage.success('用户创建成功')
+    if (editingUser.value) {
+      await updateAdminUser(editingUser.value.id, {
+        realName: userForm.realName.trim(),
+        role: userForm.role,
+        phone: userForm.phone.trim(),
+        email: userForm.email.trim(),
+        gender: userForm.gender,
+        buildingName: userForm.role === 'STUDENT' ? userForm.buildingName.trim() : '',
+        roomNo: userForm.role === 'STUDENT' ? userForm.roomNo.trim() : '',
+      })
+      ElMessage.success('用户信息已更新')
+    } else {
+      await createAdminUser({
+        ...userForm,
+        username: userForm.username.trim(),
+        realName: userForm.realName.trim(),
+        phone: userForm.phone.trim(),
+        email: userForm.email.trim(),
+        buildingName: userForm.role === 'STUDENT' ? userForm.buildingName.trim() : '',
+        roomNo: userForm.role === 'STUDENT' ? userForm.roomNo.trim() : '',
+      })
+      ElMessage.success('用户创建成功')
+    }
     userDialog.value = false
-    Object.assign(userForm, { username: '', password: '', realName: '', role: 'STUDENT', phone: '', email: '', gender: 0, status: 1 })
     await loadAdminData()
   } catch (error) {
-    ElMessage.error(error?.message || '用户创建失败')
+    ElMessage.error(error?.message || (editingUser.value ? '用户信息更新失败' : '用户创建失败'))
   }
 }
 
@@ -84,9 +163,43 @@ async function toggleStatus(row) {
   }
 }
 
+async function handleResetPassword(row) {
+  let promptResult
+  try {
+    promptResult = await ElMessageBox.prompt(
+      `请输入为 ${row.realName}（${row.username}）设置的新密码，留空则默认重置为 123456`,
+      '重置用户密码',
+      {
+        confirmButtonText: '确认重置',
+        cancelButtonText: '取消',
+        inputPlaceholder: '留空默认 123456（至少 6 位）',
+      },
+    )
+  } catch {
+    return
+  }
+
+  const newPassword = (promptResult.value || '').trim()
+  if (newPassword && (newPassword.length < 6 || newPassword.length > 50)) {
+    ElMessage.warning('新密码长度需在 6 到 50 位之间')
+    return
+  }
+  try {
+    await resetAdminUserPassword(row.id, newPassword || undefined)
+    ElMessage.success(`已将 ${row.username} 的密码重置为 ${newPassword || '123456'}`)
+  } catch (error) {
+    ElMessage.error(error?.message || '密码重置失败')
+  }
+}
+
 function openCategory(category = null) {
   editingCategory.value = category
-  Object.assign(categoryForm, category ? { name: category.name, description: category.description || '', status: category.status } : { name: '', description: '', status: 1 })
+  Object.assign(
+    categoryForm,
+    category
+      ? { name: category.name, description: category.description || '', status: category.status }
+      : { name: '', description: '', status: 1 },
+  )
   categoryDialog.value = true
 }
 
@@ -127,7 +240,7 @@ onMounted(loadAdminData)
   <div class="admin-page">
     <div class="page-heading">
       <div><span>平台管理</span><h2>管理员控制台</h2></div>
-      <el-button type="primary" @click="userDialog = true">新增用户</el-button>
+      <el-button type="primary" @click="openCreateUser">新增用户</el-button>
     </div>
 
     <section class="stats-grid">
@@ -159,19 +272,51 @@ onMounted(loadAdminData)
     <el-card>
       <el-tabs v-model="activeTab">
         <el-tab-pane label="用户管理" name="users">
-          <el-table :data="users" v-loading="loading">
-            <el-table-column prop="username" label="账号" width="140" />
-            <el-table-column prop="realName" label="姓名" width="120" />
-            <el-table-column label="角色" width="100">
+          <div class="user-filters">
+            <el-input v-model="userFilters.keyword" clearable placeholder="搜索账号、姓名、手机号或宿舍" />
+            <el-select v-model="userFilters.role" clearable placeholder="全部角色">
+              <el-option label="管理员" value="ADMIN" />
+              <el-option label="学生" value="STUDENT" />
+              <el-option label="维修员" value="WORKER" />
+            </el-select>
+            <el-select v-model="userFilters.status" clearable placeholder="全部状态">
+              <el-option label="启用" :value="1" />
+              <el-option label="停用" :value="0" />
+            </el-select>
+          </div>
+
+          <el-table :data="filteredUsers" v-loading="loading" empty-text="暂无匹配的用户">
+            <el-table-column prop="username" label="账号" width="130" />
+            <el-table-column prop="realName" label="姓名" width="110" />
+            <el-table-column label="角色" width="90">
               <template #default="{ row }">{{ roleLabels[row.role] || row.role }}</template>
             </el-table-column>
-            <el-table-column prop="phone" label="手机号" width="140" />
-            <el-table-column prop="email" label="邮箱" min-width="180" />
-            <el-table-column label="状态" width="90">
+            <el-table-column prop="phone" label="手机号" width="130" />
+            <el-table-column label="宿舍" width="120">
+              <template #default="{ row }">
+                {{ row.role === 'STUDENT' && (row.buildingName || row.roomNo) ? `${row.buildingName || ''} ${row.roomNo || ''}` : '—' }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="email" label="邮箱" min-width="170" />
+            <el-table-column label="状态" width="80">
               <template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag></template>
             </el-table-column>
-            <el-table-column label="操作" width="100">
-              <template #default="{ row }"><el-button size="small" @click="toggleStatus(row)">{{ row.status === 1 ? '停用' : '启用' }}</el-button></template>
+            <el-table-column label="操作" width="230">
+              <template #default="{ row }">
+                <div class="row-actions">
+                  <el-button size="small" @click="openEditUser(row)">编辑</el-button>
+                  <el-button size="small" type="warning" plain @click="handleResetPassword(row)">重置密码</el-button>
+                  <el-button
+                    v-if="row.id !== auth.user?.id"
+                    size="small"
+                    :type="row.status === 1 ? 'danger' : 'success'"
+                    plain
+                    @click="toggleStatus(row)"
+                  >
+                    {{ row.status === 1 ? '停用' : '启用' }}
+                  </el-button>
+                </div>
+              </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
@@ -181,11 +326,18 @@ onMounted(loadAdminData)
             <el-table-column prop="username" label="工号" width="140" />
             <el-table-column prop="realName" label="姓名" width="120" />
             <el-table-column prop="phone" label="手机号" width="140" />
+            <el-table-column prop="email" label="邮箱" min-width="180" />
             <el-table-column label="状态" width="90">
               <template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag></template>
             </el-table-column>
-            <el-table-column label="操作" width="100">
-              <template #default="{ row }"><el-button size="small" @click="toggleStatus(row)">{{ row.status === 1 ? '停用' : '启用' }}</el-button></template>
+            <el-table-column label="操作" width="230">
+              <template #default="{ row }">
+                <div class="row-actions">
+                  <el-button size="small" @click="openEditUser(row)">编辑</el-button>
+                  <el-button size="small" type="warning" plain @click="handleResetPassword(row)">重置密码</el-button>
+                  <el-button size="small" @click="toggleStatus(row)">{{ row.status === 1 ? '停用' : '启用' }}</el-button>
+                </div>
+              </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
@@ -212,15 +364,50 @@ onMounted(loadAdminData)
       </el-tabs>
     </el-card>
 
-    <el-dialog v-model="userDialog" title="新增用户" width="520px">
-      <el-form label-position="top">
-        <el-form-item label="账号"><el-input v-model="userForm.username" maxlength="50" /></el-form-item>
-        <el-form-item label="密码"><el-input v-model="userForm.password" type="password" show-password maxlength="50" placeholder="6 到 50 位" /></el-form-item>
-        <el-form-item label="姓名"><el-input v-model="userForm.realName" maxlength="50" /></el-form-item>
-        <el-form-item label="角色"><el-select v-model="userForm.role" style="width:100%"><el-option label="管理员" value="ADMIN" /><el-option label="学生" value="STUDENT" /><el-option label="维修员" value="WORKER" /></el-select></el-form-item>
-        <el-form-item label="手机号"><el-input v-model="userForm.phone" maxlength="20" /></el-form-item>
+    <el-dialog v-model="userDialog" :title="editingUser ? '编辑用户' : '新增用户'" width="540px">
+      <el-form label-position="top" class="dialog-grid">
+        <el-form-item label="账号">
+          <el-input v-model="userForm.username" :disabled="Boolean(editingUser)" maxlength="50" />
+        </el-form-item>
+        <el-form-item v-if="!editingUser" label="初始密码">
+          <el-input v-model="userForm.password" type="password" show-password maxlength="50" placeholder="6 到 50 位" />
+        </el-form-item>
+        <el-form-item label="姓名">
+          <el-input v-model="userForm.realName" maxlength="50" />
+        </el-form-item>
+        <el-form-item label="角色">
+          <el-select v-model="userForm.role" style="width:100%" :disabled="editingUser?.id === auth.user?.id">
+            <el-option label="管理员" value="ADMIN" />
+            <el-option label="学生" value="STUDENT" />
+            <el-option label="维修员" value="WORKER" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="手机号">
+          <el-input v-model="userForm.phone" maxlength="20" />
+        </el-form-item>
+        <el-form-item label="性别">
+          <el-select v-model="userForm.gender" style="width:100%">
+            <el-option label="未知" :value="0" />
+            <el-option label="男" :value="1" />
+            <el-option label="女" :value="2" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="邮箱" class="span-2">
+          <el-input v-model="userForm.email" maxlength="100" />
+        </el-form-item>
+        <template v-if="userForm.role === 'STUDENT'">
+          <el-form-item label="宿舍楼">
+            <el-input v-model="userForm.buildingName" maxlength="50" placeholder="例如：1号楼" />
+          </el-form-item>
+          <el-form-item label="房间号">
+            <el-input v-model="userForm.roomNo" maxlength="20" placeholder="例如：203" />
+          </el-form-item>
+        </template>
       </el-form>
-      <template #footer><el-button @click="userDialog=false">取消</el-button><el-button type="primary" @click="submitUser">创建</el-button></template>
+      <template #footer>
+        <el-button @click="userDialog=false">取消</el-button>
+        <el-button type="primary" @click="submitUser">{{ editingUser ? '保存修改' : '创建' }}</el-button>
+      </template>
     </el-dialog>
 
     <el-dialog v-model="categoryDialog" :title="editingCategory ? '编辑分类' : '新增分类'" width="460px">
@@ -243,6 +430,11 @@ onMounted(loadAdminData)
 .stats-grid article { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid #e3ebe7; border-radius: 12px; background: #fff; }
 .stats-grid span { color: #718078; font-size: 13px; }
 .stats-grid strong { color: #16343b; font-size: 24px; }
+.user-filters { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.row-actions :deep(.el-button + .el-button) { margin-left: 0; }
+.dialog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.span-2 { grid-column: 1 / -1; }
 .tab-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .tab-tip { font-size: 12px; line-height: 1.6; color: #7a8c90; }
 .chart-card { border-radius: 14px; }
@@ -252,5 +444,9 @@ onMounted(loadAdminData)
 .chart-track i { display: block; height: 100%; min-width: 0; border-radius: inherit; background: #147a6e; }
 .chart-row strong { text-align: right; }
 @media (max-width: 900px) { .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 700px) { .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .user-filters, .dialog-grid { grid-template-columns: 1fr; }
+  .span-2 { grid-column: auto; }
+}
 </style>

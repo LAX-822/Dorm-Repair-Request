@@ -63,6 +63,22 @@
              #{buildingName}, #{roomNo}, #{status})
     </insert>
 
+    <update id="updateUser" parameterType="com.dormrepair.entity.User">
+        UPDATE sys_user
+        SET real_name = #{realName},
+            role = #{role},
+            phone = #{phone},
+            email = #{email},
+            gender = #{gender},
+            building_name = #{buildingName},
+            room_no = #{roomNo}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updatePassword">
+        UPDATE sys_user SET password = #{password} WHERE id = #{id}
+    </update>
+
     <select id="ping" resultType="java.lang.Integer">
         SELECT 1
     </select>

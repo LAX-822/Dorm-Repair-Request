@@ -1,6 +1,10 @@
 package com.dormrepair.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.List;
 
 public class RepairOrder {
     private Long id;
@@ -12,6 +16,9 @@ public class RepairOrder {
     private String description;
     private String category;
     private String urgency;
+    @JsonIgnore
+    private String images;
+    private List<String> imageUrls = Collections.emptyList();
     private String status;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
@@ -39,6 +46,10 @@ public class RepairOrder {
     public void setCategory(String category) { this.category = category; }
     public String getUrgency() { return urgency; }
     public void setUrgency(String urgency) { this.urgency = urgency; }
+    public String getImages() { return images; }
+    public void setImages(String images) { this.images = images; }
+    public List<String> getImageUrls() { return imageUrls; }
+    public void setImageUrls(List<String> imageUrls) { this.imageUrls = imageUrls != null ? imageUrls : Collections.emptyList(); }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public LocalDateTime getCreateTime() { return createTime; }

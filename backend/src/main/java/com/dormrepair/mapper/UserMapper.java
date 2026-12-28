@@ -20,6 +20,8 @@ public interface UserMapper {
     List<User> listUsers();
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
     int insertUser(User user);
+    int updateUser(User user);
+    int updatePassword(@Param("id") Long id, @Param("password") String password);
 
     /**
      * 数据库连通性探针，健康检查使用。

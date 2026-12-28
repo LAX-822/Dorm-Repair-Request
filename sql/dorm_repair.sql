@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS repair_order (
     description VARCHAR(1000) NOT NULL COMMENT '故障描述',
     category    VARCHAR(30)  NOT NULL COMMENT '故障分类',
     urgency     VARCHAR(20)  NOT NULL DEFAULT 'NORMAL' COMMENT 'LOW/NORMAL/HIGH',
+    images      TEXT         DEFAULT NULL COMMENT '报修现场图片JSON数组',
     status      VARCHAR(20)  NOT NULL DEFAULT 'SUBMITTED' COMMENT 'SUBMITTED/ASSIGNED/PROCESSING/COMPLETED/CANCELLED',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -134,6 +135,18 @@ CREATE TABLE IF NOT EXISTS repair_order (
     CONSTRAINT fk_repair_order_building FOREIGN KEY (building_id) REFERENCES dorm_building(id),
     CONSTRAINT fk_repair_order_room FOREIGN KEY (room_id) REFERENCES dorm_room(id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT='维修工单表';
+
+-- 兼容旧版数据库：幂等补充 repair_order.images 字段
+SET @has_images = (
+    SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'repair_order' AND COLUMN_NAME = 'images'
+);
+SET @sql_images = IF(@has_images = 0,
+    'ALTER TABLE repair_order ADD COLUMN images TEXT DEFAULT NULL COMMENT ''报修现场图片JSON数组'' AFTER urgency',
+    'SELECT 1');
+PREPARE stmt_images FROM @sql_images;
+EXECUTE stmt_images;
+DEALLOCATE PREPARE stmt_images;
 
 CREATE TABLE IF NOT EXISTS repair_assignment (
     id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',

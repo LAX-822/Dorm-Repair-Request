@@ -11,3 +11,7 @@ export function getCurrentUser() {
 export function logout() {
   return http.post('/auth/logout')
 }
+
+export function changePassword(payload) {
+  return http.post('/auth/change-password', payload)
+}

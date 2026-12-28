@@ -69,8 +69,8 @@ if (-not (Test-Path (Join-Path $dataDir 'mysql'))) {
 }
 
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
-$argumentLine = '--defaults-file="' + $iniPath + '"'
-Start-Process -FilePath $mysqld -ArgumentList $argumentLine -WindowStyle Hidden | Out-Null
+$argumentLine = '--defaults-file=".local/mysql/my.ini"'
+Start-Process -FilePath $mysqld -ArgumentList $argumentLine -WorkingDirectory $projectRoot -WindowStyle Hidden | Out-Null
 
 for ($i = 0; $i -lt 60; $i++) {
     Start-Sleep -Milliseconds 500

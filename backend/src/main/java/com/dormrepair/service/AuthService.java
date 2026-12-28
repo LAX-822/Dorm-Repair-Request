@@ -1,6 +1,7 @@
 package com.dormrepair.service;
 
 import com.dormrepair.common.BusinessException;
+import com.dormrepair.dto.ChangePasswordRequest;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
 import com.dormrepair.dto.UserInfo;
@@ -17,6 +18,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -32,13 +34,16 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserMapper userMapper;
     private final JwtTokenProvider jwtTokenProvider;
+    private final PasswordEncoder passwordEncoder;
 
     public AuthService(AuthenticationManager authenticationManager,
                        UserMapper userMapper,
-                       JwtTokenProvider jwtTokenProvider) {
+                       JwtTokenProvider jwtTokenProvider,
+                       PasswordEncoder passwordEncoder) {
         this.authenticationManager = authenticationManager;
         this.userMapper = userMapper;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public LoginResponse login(LoginRequest request) {
@@ -77,6 +82,21 @@ public class AuthService {
             throw new BusinessException(401, "账号不存在或已被删除");
         }
         return UserInfo.from(user);
+    }
+
+    public void changePassword(ChangePasswordRequest request) {
+        UserPrincipal principal = currentPrincipal();
+        User user = userMapper.findById(principal.getId());
+        if (user == null) {
+            throw new BusinessException(401, "账号不存在或已被删除");
+        }
+        if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
+            throw new BusinessException(400, "原密码不正确");
+        }
+        if (request.oldPassword().equals(request.newPassword())) {
+            throw new BusinessException(400, "新密码不能与原密码相同");
+        }
+        userMapper.updatePassword(user.getId(), passwordEncoder.encode(request.newPassword()));
     }
 
     private UserPrincipal currentPrincipal() {

@@ -18,8 +18,12 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       strictPort: true,
       proxy: {
-        // 开发环境下 /api 请求统一转发到 Spring Boot，浏览器无需处理跨域
+        // 开发环境下 /api 与 /uploads 请求统一转发到 Spring Boot，浏览器无需处理跨域
         '/api': {
+          target: proxyTarget,
+          changeOrigin: true,
+        },
+        '/uploads': {
           target: proxyTarget,
           changeOrigin: true,
         },

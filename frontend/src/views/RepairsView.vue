@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Picture, Plus } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import {
   assignRepair,
@@ -18,6 +19,7 @@ import {
   handleRepair,
   submitRepair,
   suggestRepair,
+  uploadRepairImage,
 } from '@/api/repairs'
 
 const auth = useAuthStore()
@@ -95,6 +97,8 @@ const submitForm = reactive({
 })
 const assignForm = reactive({ workerId: null, remark: '' })
 const handleForm = reactive({ handleStatus: 'PROCESSING', handleResult: '' })
+const uploadedImages = ref([])
+const uploadingImage = ref(false)
 
 async function loadData() {
   loading.value = true
@@ -136,15 +140,48 @@ async function loadRooms() {
   rooms.value = response.data || []
 }
 
+async function handleImageUpload(options) {
+  const { file } = options
+  if (uploadedImages.value.length >= 5) {
+    ElMessage.warning('最多上传 5 张现场图片')
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning('单张图片大小不能超过 5MB')
+    return
+  }
+  uploadingImage.value = true
+  try {
+    const response = await uploadRepairImage(file)
+    const url = response.data?.url
+    if (url) {
+      uploadedImages.value.push({ uid: file.uid, name: file.name, url })
+      ElMessage.success('图片已上传')
+    }
+  } catch (error) {
+    ElMessage.error(error?.message || '图片上传失败')
+  } finally {
+    uploadingImage.value = false
+  }
+}
+
+function removeUploadedImage(index) {
+  uploadedImages.value.splice(index, 1)
+}
+
 async function submit() {
   if (!submitForm.buildingId || !submitForm.roomId || !submitForm.title || !submitForm.description || !submitForm.category) {
     ElMessage.warning('请填写完整报修信息')
     return
   }
   try {
-    await submitRepair({ ...submitForm })
+    await submitRepair({
+      ...submitForm,
+      imageUrls: uploadedImages.value.map((item) => item.url),
+    })
     ElMessage.success('报修已提交')
     Object.assign(submitForm, { buildingId: null, roomId: null, title: '', description: '', category: defaultCategory(), urgency: 'NORMAL' })
+    uploadedImages.value = []
     rooms.value = []
     await loadData()
   } catch (error) {
@@ -315,6 +352,33 @@ onMounted(loadData)
         <el-form-item label="故障描述" class="span-2">
           <el-input v-model="submitForm.description" type="textarea" :rows="4" maxlength="1000" />
         </el-form-item>
+        <el-form-item label="现场照片（可选，最多 5 张，单张不超过 5MB）" class="span-2">
+          <div class="upload-row">
+            <div v-for="(img, idx) in uploadedImages" :key="img.url" class="upload-thumb">
+              <el-image
+                :src="img.url"
+                :preview-src-list="uploadedImages.map((i) => i.url)"
+                :initial-index="idx"
+                fit="cover"
+                class="thumb-img"
+              />
+              <button type="button" class="thumb-remove" aria-label="移除图片" @click="removeUploadedImage(idx)">×</button>
+            </div>
+            <el-upload
+              v-if="uploadedImages.length < 5"
+              action="#"
+              :show-file-list="false"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              :http-request="handleImageUpload"
+              :disabled="uploadingImage"
+            >
+              <div class="upload-trigger">
+                <el-icon><Plus /></el-icon>
+                <span>{{ uploadingImage ? '上传中…' : '上传图片' }}</span>
+              </div>
+            </el-upload>
+          </div>
+        </el-form-item>
         <div class="form-actions span-2">
           <el-button @click="applySuggestion">智能分类与描述优化</el-button>
           <el-button type="primary" @click="submit">提交报修</el-button>
@@ -335,7 +399,16 @@ onMounted(loadData)
       </div>
       <el-table :data="pagedRepairs" v-loading="loading" empty-text="暂无符合条件的工单">
         <el-table-column prop="orderNo" label="工单号" width="150" />
-        <el-table-column prop="title" label="标题" min-width="180" />
+        <el-table-column label="标题" min-width="190">
+          <template #default="{ row }">
+            <div class="title-cell">
+              <span>{{ row.title }}</span>
+              <span v-if="row.imageUrls?.length" class="img-badge" :title="`附带 ${row.imageUrls.length} 张现场图`">
+                <el-icon><Picture /></el-icon>{{ row.imageUrls.length }}
+              </span>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column label="位置" width="120">
           <template #default="{ row }">{{ row.buildingName }} {{ row.roomNo }}</template>
         </el-table-column>
@@ -383,6 +456,21 @@ onMounted(loadData)
           <div class="detail-wide"><dt>标题</dt><dd>{{ detailRepair.title }}</dd></div>
           <div class="detail-wide"><dt>故障描述</dt><dd>{{ detailRepair.description }}</dd></div>
         </dl>
+        <section v-if="detailRepair.imageUrls?.length" class="detail-section">
+          <h4>现场照片（点击可查看大图）</h4>
+          <div class="detail-images">
+            <el-image
+              v-for="(url, idx) in detailRepair.imageUrls"
+              :key="url"
+              :src="url"
+              :preview-src-list="detailRepair.imageUrls"
+              :initial-index="idx"
+              preview-teleported
+              fit="cover"
+              class="detail-img"
+            />
+          </div>
+        </section>
         <section class="detail-section">
           <h4>处理记录</h4>
           <p v-if="!handlingRecords.length" class="empty-text">暂无处理记录</p>
@@ -491,6 +579,16 @@ onMounted(loadData)
 .record-item p { margin: 2px 0 0; }
 .empty-text { color: #718078; }
 .evaluation-input { display: block; margin: 10px 0; }
+.upload-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.upload-thumb { position: relative; width: 88px; height: 88px; overflow: hidden; border: 1px solid #d9e3df; border-radius: 10px; }
+.thumb-img { width: 100%; height: 100%; }
+.thumb-remove { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; line-height: 20px; color: #fff; background: rgba(12, 42, 52, 0.72); border: 0; border-radius: 50%; }
+.upload-trigger { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 88px; height: 88px; font-size: 12px; color: #6f8388; background: #f7f9f8; border: 1px dashed #c4d3ce; border-radius: 10px; }
+.upload-trigger:hover { color: #147a6e; border-color: #147a6e; }
+.title-cell { display: flex; align-items: center; gap: 6px; }
+.img-badge { display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px; font-size: 11px; color: #0f6a60; background: #e8f4f1; border-radius: 999px; }
+.detail-images { display: flex; flex-wrap: wrap; gap: 10px; }
+.detail-img { width: 96px; height: 96px; border: 1px solid #dce5e1; border-radius: 10px; }
 @media (max-width: 900px) { .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .filters { grid-template-columns: 1fr; } .detail-grid { grid-template-columns: 1fr; } .detail-grid .detail-wide { grid-column: auto; } }
 @media (max-width: 700px) { .submit-form { grid-template-columns: 1fr; } .span-2 { grid-column: auto; } }

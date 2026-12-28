@@ -59,3 +59,11 @@ export function handleRepair(id, payload) {
 export function cancelRepair(id) {
   return http.post(`/repairs/${id}/cancel`)
 }
+
+export function uploadRepairImage(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post('/files/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}
