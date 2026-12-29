@@ -3,6 +3,7 @@ package com.dormrepair.controller;
 import com.dormrepair.common.ApiResponse;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
+import com.dormrepair.dto.StudentRegistrationRequest;
 import com.dormrepair.dto.UserInfo;
 import com.dormrepair.service.AuthService;
 import jakarta.validation.Valid;
@@ -31,6 +32,11 @@ public class AuthController {
     @PostMapping("/login")
     public ApiResponse<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return ApiResponse.success("登录成功", authService.login(request));
+    }
+
+    @PostMapping("/register")
+    public ApiResponse<UserInfo> register(@Valid @RequestBody StudentRegistrationRequest request) {
+        return ApiResponse.success("学生账号注册成功", authService.registerStudent(request));
     }
 
     /**

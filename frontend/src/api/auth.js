@@ -4,6 +4,10 @@ export function login(payload) {
   return http.post('/auth/login', payload)
 }
 
+export function registerStudent(payload) {
+  return http.post('/auth/register', payload)
+}
+
 export function getCurrentUser() {
   return http.get('/auth/me')
 }

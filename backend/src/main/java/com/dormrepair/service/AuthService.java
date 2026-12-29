@@ -3,6 +3,7 @@ package com.dormrepair.service;
 import com.dormrepair.common.BusinessException;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
+import com.dormrepair.dto.StudentRegistrationRequest;
 import com.dormrepair.dto.UserInfo;
 import com.dormrepair.entity.User;
 import com.dormrepair.mapper.UserMapper;
@@ -17,9 +18,12 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 登录认证与当前用户信息查询。
@@ -32,13 +36,48 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final UserMapper userMapper;
     private final JwtTokenProvider jwtTokenProvider;
+    private final PasswordEncoder passwordEncoder;
 
     public AuthService(AuthenticationManager authenticationManager,
                        UserMapper userMapper,
-                       JwtTokenProvider jwtTokenProvider) {
+                       JwtTokenProvider jwtTokenProvider,
+                       PasswordEncoder passwordEncoder) {
         this.authenticationManager = authenticationManager;
         this.userMapper = userMapper;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    public UserInfo registerStudent(StudentRegistrationRequest request) {
+        String username = request.username().trim();
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BusinessException(400, "密码 UTF-8 编码长度不能超过 72 字节");
+        }
+        if (userMapper.findByUsername(username) != null) {
+            throw new BusinessException(409, "该账号已被注册");
+        }
+
+        User user = new User();
+        user.setUsername(username);
+        user.setPassword(passwordEncoder.encode(request.password()));
+        user.setRealName(request.realName().trim());
+        user.setRole("STUDENT");
+        user.setPhone(blankToNull(request.phone()));
+        user.setGender(0);
+        user.setBuildingName(blankToNull(request.buildingName()));
+        user.setRoomNo(blankToNull(request.roomNo()));
+        user.setStatus(1);
+
+        try {
+            userMapper.insertUser(user);
+        } catch (DuplicateKeyException ex) {
+            throw new BusinessException(409, "该账号已被注册");
+        }
+        return UserInfo.from(user);
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     public LoginResponse login(LoginRequest request) {

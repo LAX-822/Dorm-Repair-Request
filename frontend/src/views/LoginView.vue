@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { ArrowRight, DataLine, Lock, Tools, User } from '@element-plus/icons-vue'
 
 import BrandMark from '@/components/BrandMark.vue'
+import { registerStudent } from '@/api/auth'
 import { getHealth } from '@/api/system'
 import { useAuthStore } from '@/stores/auth'
 import { resolveSafeRedirect } from '@/utils/redirect'
@@ -26,6 +27,13 @@ const form = reactive({
   username: '',
   password: '',
 })
+const registrationForm = reactive({
+  realName: '',
+  phone: '',
+  buildingName: '',
+  roomNo: '',
+})
+const registering = ref(false)
 const rememberMe = ref(false)
 const submitting = ref(false)
 
@@ -90,6 +98,39 @@ async function handleLogin() {
         window.localStorage.setItem(REMEMBER_KEY, username)
       } else {
         window.localStorage.removeItem(REMEMBER_KEY)
+      }
+
+      async function handleRegister() {
+        if (submitting.value) return
+        const valid = await formRef.value?.validate().catch(() => false)
+        if (!valid) return
+        if (!registrationForm.realName.trim()) {
+          ElMessage.warning('请输入真实姓名')
+          return
+        }
+        if (form.password.length < 8 || form.password.length > 72) {
+          ElMessage.warning('注册密码长度需要为 8 到 72 位')
+          return
+        }
+
+        submitting.value = true
+        try {
+          await registerStudent({
+            username: form.username.trim(),
+            password: form.password,
+            realName: registrationForm.realName.trim(),
+            phone: registrationForm.phone.trim(),
+            buildingName: registrationForm.buildingName.trim(),
+            roomNo: registrationForm.roomNo.trim(),
+          })
+          const loginData = await auth.login({ username: form.username.trim(), password: form.password })
+          ElMessage.success(`注册成功，欢迎加入 DormCare，${loginData.user.realName}`)
+          await router.replace(resolveSafeRedirect(route.query.redirect))
+        } catch (error) {
+          ElMessage.error(error.message || '注册失败，请稍后重试')
+        } finally {
+          submitting.value = false
+        }
       }
     } catch {
       // 忽略浏览器存储异常，不影响登录流程
@@ -342,8 +383,8 @@ onBeforeUnmount(() => {
               <span class="dot" aria-hidden="true"></span>
               <span>{{ statusLabel }}</span>
             </button>
-            <h2>欢迎回来</h2>
-            <p>登录后进入宿舍报修工作台</p>
+            <h2>{{ registering ? '创建学生账号' : '欢迎回来' }}</h2>
+            <p>{{ registering ? '注册后即可提交报修并跟踪处理进度' : '登录后进入宿舍报修工作台' }}</p>
           </div>
 
           <el-form
@@ -357,11 +398,11 @@ onBeforeUnmount(() => {
             <el-form-item label="账号" prop="username">
               <el-input
                 v-model.trim="form.username"
-                placeholder="学号 / 工号 / 管理员账号"
+                :placeholder="registering ? '请输入学号或常用账号' : '学号 / 工号 / 管理员账号'"
                 autocomplete="username"
                 :prefix-icon="User"
                 clearable
-                @keyup.enter="handleLogin"
+                @keyup.enter="registering ? handleRegister() : handleLogin()"
               />
             </el-form-item>
 
@@ -369,15 +410,32 @@ onBeforeUnmount(() => {
               <el-input
                 v-model="form.password"
                 type="password"
-                placeholder="请输入登录密码"
-                autocomplete="current-password"
+                :placeholder="registering ? '至少 8 位' : '请输入登录密码'"
+                :autocomplete="registering ? 'new-password' : 'current-password'"
                 :prefix-icon="Lock"
                 show-password
-                @keyup.enter="handleLogin"
+                @keyup.enter="registering ? handleRegister() : handleLogin()"
               />
             </el-form-item>
 
-            <div class="form-options">
+            <template v-if="registering">
+              <el-form-item label="真实姓名">
+                <el-input v-model.trim="registrationForm.realName" placeholder="请输入真实姓名" />
+              </el-form-item>
+              <el-form-item label="手机号（选填）">
+                <el-input v-model.trim="registrationForm.phone" placeholder="便于维修人员联系" />
+              </el-form-item>
+              <div class="registration-location">
+                <el-form-item label="宿舍楼（选填）">
+                  <el-input v-model.trim="registrationForm.buildingName" placeholder="如：1号楼" />
+                </el-form-item>
+                <el-form-item label="房间号（选填）">
+                  <el-input v-model.trim="registrationForm.roomNo" placeholder="如：203" />
+                </el-form-item>
+              </div>
+            </template>
+
+            <div v-else class="form-options">
               <el-checkbox v-model="rememberMe">记住账号</el-checkbox>
               <span class="form-hint">忘记密码请联系宿管老师</span>
             </div>
@@ -386,14 +444,21 @@ onBeforeUnmount(() => {
               class="submit-btn"
               type="primary"
               :loading="submitting"
-              @click="handleLogin"
+              @click="registering ? handleRegister() : handleLogin()"
             >
-              <span>{{ submitting ? '正在登录…' : '登录' }}</span>
+              <span>{{ submitting ? (registering ? '正在注册…' : '正在登录…') : (registering ? '注册并登录' : '登录') }}</span>
               <el-icon v-if="!submitting" class="submit-arrow"><ArrowRight /></el-icon>
             </el-button>
           </el-form>
 
-          <div class="demo-block">
+          <div class="register-switch">
+            {{ registering ? '已经有账号？' : '还没有学生账号？' }}
+            <el-button link type="primary" @click="registering = !registering">
+              {{ registering ? '返回登录' : '立即注册' }}
+            </el-button>
+          </div>
+
+          <div v-if="!registering" class="demo-block">
             <div class="demo-head">
               <span>演示账号</span>
               <small>点击卡片即可填入</small>
@@ -616,6 +681,11 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 10px 20px;
   padding-top: 18px;
+  }
+
+  .registration-location {
+  grid-template-columns: 1fr;
+  gap: 0;
   margin-top: auto;
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -821,6 +891,22 @@ onBeforeUnmount(() => {
 .form-hint {
   font-size: 12px;
   color: #687c80;
+}
+
+.registration-location {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 14px;
+}
+
+.register-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 14px;
+  color: #687c80;
+  font-size: 13px;
 }
 
 .submit-btn {
