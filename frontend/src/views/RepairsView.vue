@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -9,6 +9,8 @@ import {
   getBuildings,
   getCategories,
   getRepairDetail,
+  getRepairAttachments,
+  getAttachmentContent,
   getRepairEvaluation,
   getRepairHandling,
   getRepairs,
@@ -18,6 +20,7 @@ import {
   handleRepair,
   submitRepair,
   suggestRepair,
+  uploadRepairAttachment,
 } from '@/api/repairs'
 
 const auth = useAuthStore()
@@ -34,6 +37,9 @@ const activeRepair = ref(null)
 const detailRepair = ref(null)
 const handlingRecords = ref([])
 const evaluation = ref(null)
+const attachmentPreviews = ref([])
+const selectedImages = ref([])
+const detailImageInput = ref(null)
 const evaluationForm = reactive({ rating: 5, comment: '' })
 const loading = ref(false)
 const stats = ref({ total: 0, submitted: 0, assigned: 0, processing: 0, completed: 0, cancelled: 0 })
@@ -142,13 +148,75 @@ async function submit() {
     return
   }
   try {
-    await submitRepair({ ...submitForm })
-    ElMessage.success('报修已提交')
+    const response = await submitRepair({ ...submitForm })
+    const createdOrder = response.data
+    let uploadedImages = 0
+    for (const file of selectedImages.value) {
+      try {
+        await uploadRepairAttachment(createdOrder.id, file)
+        uploadedImages += 1
+      } catch (error) {
+        ElMessage.warning(`工单已创建，但图片“${file.name}”上传失败：${error?.message || '请稍后重试'}`)
+      }
+    }
+    if (uploadedImages === selectedImages.value.length) {
+      ElMessage.success('报修已提交')
+    }
     Object.assign(submitForm, { buildingId: null, roomId: null, title: '', description: '', category: defaultCategory(), urgency: 'NORMAL' })
+    selectedImages.value = []
     rooms.value = []
     await loadData()
   } catch (error) {
     ElMessage.error(error?.message || '报修提交失败')
+  }
+
+  function selectRepairImages(event) {
+    const chosen = Array.from(event.target.files || [])
+    if (chosen.length > 5) {
+      ElMessage.warning('每张工单最多选择 5 张图片')
+      selectedImages.value = chosen.slice(0, 5)
+    } else {
+      selectedImages.value = chosen
+    }
+    const invalid = selectedImages.value.find((file) => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024)
+    if (invalid) {
+      ElMessage.warning('仅支持 JPEG/PNG 图片，且单张不能超过 5 MB')
+      selectedImages.value = selectedImages.value.filter((file) => ['image/jpeg', 'image/png'].includes(file.type) && file.size <= 5 * 1024 * 1024)
+    }
+    event.target.value = ''
+  }
+
+  function clearAttachmentPreviews() {
+    for (const item of attachmentPreviews.value) URL.revokeObjectURL(item.url)
+    attachmentPreviews.value = []
+  }
+
+  async function loadAttachmentPreviews(orderId) {
+    clearAttachmentPreviews()
+    const response = await getRepairAttachments(orderId)
+    const metadata = response.data || []
+    const previews = await Promise.all(metadata.map(async (attachment) => {
+      const content = await getAttachmentContent(attachment.id)
+      return { ...attachment, url: URL.createObjectURL(content.data) }
+    }))
+    attachmentPreviews.value = previews
+  }
+
+  async function uploadDetailImage(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || !detailRepair.value) return
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      ElMessage.warning('仅支持 JPEG/PNG 图片，且单张不能超过 5 MB')
+      return
+    }
+    try {
+      await uploadRepairAttachment(detailRepair.value.id, file)
+      await loadAttachmentPreviews(detailRepair.value.id)
+      ElMessage.success('图片上传成功')
+    } catch (error) {
+      ElMessage.error(error?.message || '图片上传失败')
+    }
   }
 }
 
@@ -185,6 +253,7 @@ async function openDetail(row) {
       getRepairHandling(row.id),
       getRepairEvaluation(row.id),
     ])
+    await loadAttachmentPreviews(row.id)
     detailRepair.value = response.data
     handlingRecords.value = handlingResponse.data || []
     evaluation.value = evaluationResponse.data || null
@@ -264,6 +333,7 @@ async function confirmCancel(row) {
 }
 
 onMounted(loadData)
+onBeforeUnmount(clearAttachmentPreviews)
 </script>
 
 <template>
@@ -314,6 +384,12 @@ onMounted(loadData)
         </el-form-item>
         <el-form-item label="故障描述" class="span-2">
           <el-input v-model="submitForm.description" type="textarea" :rows="4" maxlength="1000" />
+        </el-form-item>
+        <el-form-item label="故障图片（可选，最多 5 张，每张不超过 5 MB）" class="span-2">
+          <input type="file" accept="image/jpeg,image/png" multiple @change="selectRepairImages" />
+          <span v-if="selectedImages.length" class="image-selection">
+            已选择：{{ selectedImages.map((file) => file.name).join('、') }}
+          </span>
         </el-form-item>
         <div class="form-actions span-2">
           <el-button @click="applySuggestion">智能分类与描述优化</el-button>
@@ -371,7 +447,7 @@ onMounted(loadData)
       />
     </el-card>
 
-    <el-dialog v-model="detailDialog" title="工单详情" width="620px">
+    <el-dialog v-model="detailDialog" title="工单详情" width="620px" @closed="clearAttachmentPreviews">
       <template v-if="detailRepair">
         <dl class="detail-grid">
           <div><dt>工单号</dt><dd>{{ detailRepair.orderNo }}</dd></div>
@@ -383,6 +459,27 @@ onMounted(loadData)
           <div class="detail-wide"><dt>标题</dt><dd>{{ detailRepair.title }}</dd></div>
           <div class="detail-wide"><dt>故障描述</dt><dd>{{ detailRepair.description }}</dd></div>
         </dl>
+        <section class="detail-section">
+          <div class="section-heading">
+            <h4>故障图片</h4>
+            <label
+              v-if="role === 'STUDENT' && detailRepair.status === 'SUBMITTED' && attachmentPreviews.length < 5"
+              class="upload-link"
+            >
+              添加图片
+              <input ref="detailImageInput" type="file" accept="image/jpeg,image/png" @change="uploadDetailImage">
+            </label>
+          </div>
+          <p v-if="!attachmentPreviews.length" class="empty-text">暂无图片</p>
+          <div v-else class="attachment-grid">
+            <figure v-for="attachment in attachmentPreviews" :key="attachment.id">
+              <a :href="attachment.url" target="_blank" rel="noopener noreferrer">
+                <img :src="attachment.url" :alt="attachment.originalName">
+              </a>
+              <figcaption>{{ attachment.originalName }}</figcaption>
+            </figure>
+          </div>
+        </section>
         <section class="detail-section">
           <h4>处理记录</h4>
           <p v-if="!handlingRecords.length" class="empty-text">暂无处理记录</p>
@@ -486,6 +583,14 @@ onMounted(loadData)
 .detail-grid .detail-wide { grid-column: 1 / -1; }
 .detail-section { margin-top: 18px; padding-top: 14px; border-top: 1px solid #e3ebe7; }
 .detail-section h4 { margin: 0 0 10px; color: #16343b; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; }
+.upload-link { color: #147a6e; cursor: pointer; font-size: 13px; }
+.upload-link input { display: none; }
+.image-selection { display: block; margin-top: 8px; color: #718078; font-size: 12px; }
+.attachment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.attachment-grid figure { min-width: 0; margin: 0; }
+.attachment-grid img { display: block; width: 100%; height: 120px; object-fit: cover; border-radius: 8px; background: #f2f5f3; }
+.attachment-grid figcaption { overflow: hidden; margin-top: 5px; text-overflow: ellipsis; white-space: nowrap; color: #718078; font-size: 12px; }
 .record-item { display: grid; gap: 4px; padding: 10px 12px; margin-top: 8px; border-radius: 8px; background: #f7f9f8; }
 .record-item span { color: #718078; font-size: 12px; }
 .record-item p { margin: 2px 0 0; }

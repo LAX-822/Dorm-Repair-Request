@@ -28,13 +28,17 @@ import static org.mockito.Mockito.when;
 class RepairServiceTest {
     private RepairMapper repairMapper;
     private UserMapper userMapper;
+    private NotificationService notificationService;
+    private AuditService auditService;
     private RepairService service;
 
     @BeforeEach
     void setUp() {
         repairMapper = mock(RepairMapper.class);
         userMapper = mock(UserMapper.class);
-        service = new RepairService(repairMapper, userMapper);
+        notificationService = mock(NotificationService.class);
+        auditService = mock(AuditService.class);
+        service = new RepairService(repairMapper, userMapper, notificationService, auditService);
     }
 
     @Test

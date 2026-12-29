@@ -5,6 +5,8 @@ public class DormRoom {
     private Long buildingId;
     private String roomNo;
     private String floor;
+    private Integer status;
+    private String buildingName;
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Long getBuildingId() { return buildingId; }
@@ -13,4 +15,8 @@ public class DormRoom {
     public void setRoomNo(String roomNo) { this.roomNo = roomNo; }
     public String getFloor() { return floor; }
     public void setFloor(String floor) { this.floor = floor; }
+    public Integer getStatus() { return status; }
+    public void setStatus(Integer status) { this.status = status; }
+    public String getBuildingName() { return buildingName; }
+    public void setBuildingName(String buildingName) { this.buildingName = buildingName; }
 }

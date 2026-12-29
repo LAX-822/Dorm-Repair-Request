@@ -3,6 +3,7 @@ package com.dormrepair.controller;
 import com.dormrepair.common.ApiResponse;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
+import com.dormrepair.dto.PasswordRecoveryRequest;
 import com.dormrepair.dto.StudentRegistrationRequest;
 import com.dormrepair.dto.UserInfo;
 import com.dormrepair.service.AuthService;
@@ -37,6 +38,12 @@ public class AuthController {
     @PostMapping("/register")
     public ApiResponse<UserInfo> register(@Valid @RequestBody StudentRegistrationRequest request) {
         return ApiResponse.success("学生账号注册成功", authService.registerStudent(request));
+    }
+
+    @PostMapping("/password-recovery")
+    public ApiResponse<Void> requestPasswordRecovery(@Valid @RequestBody PasswordRecoveryRequest request) {
+        authService.requestPasswordRecovery(request);
+        return ApiResponse.success("若账号信息匹配，找回申请已提交，请联系管理员完成密码重置", null);
     }
 
     /**

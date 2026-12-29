@@ -39,6 +39,16 @@ Content-Type: application/json
   "password": "admin123"
 }
 
+### 学生找回密码申请（只通知管理员，不直接重置）
+POST {{host}}/api/auth/password-recovery
+Content-Type: application/json
+
+{
+  "username": "20241001",
+  "realName": "林晓雨",
+  "phone": "13800001001"
+}
+
 ### 维修员登录（W1001 / 123456）
 POST {{host}}/api/auth/login
 Content-Type: application/json
@@ -324,3 +334,85 @@ Content-Type: application/json
   "rating": 6,
   "comment": "评分越界"
 }
+
+### ============================================================
+### 图片附件与站内通知
+### ============================================================
+
+### 上传一张 JPEG/PNG 报修图片（仅自己的 SUBMITTED 工单可上传；将示例图片替换为本地图片）
+POST {{host}}/api/repairs/1/attachments
+Authorization: Bearer {{studentToken}}
+Content-Type: multipart/form-data; boundary=repair-image-boundary
+
+--repair-image-boundary
+Content-Disposition: form-data; name="file"; filename="login.png"
+Content-Type: image/png
+
+< ./screenshots/login.png
+--repair-image-boundary--
+
+### 查询工单附件元数据
+GET {{host}}/api/repairs/1/attachments
+Authorization: Bearer {{studentToken}}
+
+### 获取授权图片内容（将 {id} 替换为附件 ID）
+GET {{host}}/api/attachments/1/content
+Authorization: Bearer {{studentToken}}
+
+### 当前用户通知与未读数
+GET {{host}}/api/notifications?limit=50
+Authorization: Bearer {{studentToken}}
+
+GET {{host}}/api/notifications/unread-count
+Authorization: Bearer {{studentToken}}
+
+### 将通知标记为已读（将 {id} 替换为通知 ID）
+PATCH {{host}}/api/notifications/1/read
+Authorization: Bearer {{studentToken}}
+
+### ============================================================
+### 管理员：用户资料、楼栋/房间与审计
+### ============================================================
+
+### 编辑用户资料（房间信息可选）
+PUT {{host}}/api/admin/users/6
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "realName": "新同学",
+  "role": "STUDENT",
+  "phone": "13800001003",
+  "email": "newstudent@dormrepair.local",
+  "gender": 0,
+  "buildingName": "1号楼",
+  "roomNo": "204"
+}
+
+### 管理员重置用户密码
+PATCH {{host}}/api/admin/users/6/password
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "password": "newPassword123"
+}
+
+### 新增楼栋
+POST {{host}}/api/admin/buildings
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "3号楼",
+  "description": "学生宿舍3号楼",
+  "status": 1
+}
+
+### 查询所有房间（可追加 ?buildingId=1 筛选）
+GET {{host}}/api/admin/rooms
+Authorization: Bearer {{adminToken}}
+
+### 查看最近审计记录
+GET {{host}}/api/admin/audit-events?limit=100
+Authorization: Bearer {{adminToken}}

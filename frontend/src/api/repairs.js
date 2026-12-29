@@ -36,6 +36,20 @@ export function getRepairDetail(id) {
   return http.get(`/repairs/${id}`)
 }
 
+export function getRepairAttachments(id) {
+  return http.get(`/repairs/${id}/attachments`)
+}
+
+export function uploadRepairAttachment(id, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post(`/repairs/${id}/attachments`, formData)
+}
+
+export function getAttachmentContent(id) {
+  return http.get(`/attachments/${id}/content`, { responseType: 'blob' })
+}
+
 export function getRepairHandling(id) {
   return http.get(`/repairs/${id}/handling`)
 }

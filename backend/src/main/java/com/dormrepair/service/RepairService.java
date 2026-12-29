@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -26,10 +27,17 @@ import java.util.UUID;
 public class RepairService {
     private final RepairMapper repairMapper;
     private final UserMapper userMapper;
+    private final NotificationService notificationService;
+    private final AuditService auditService;
 
-    public RepairService(RepairMapper repairMapper, UserMapper userMapper) {
+    public RepairService(RepairMapper repairMapper,
+                         UserMapper userMapper,
+                         NotificationService notificationService,
+                         AuditService auditService) {
         this.repairMapper = repairMapper;
         this.userMapper = userMapper;
+        this.notificationService = notificationService;
+        this.auditService = auditService;
     }
 
     public List<DormBuilding> listBuildings() {
@@ -126,7 +134,12 @@ public class RepairService {
         order.setCategory(categoryName);
         order.setUrgency(normalizeUrgency(request.getUrgency()));
         repairMapper.insertOrder(order);
-        return repairMapper.findById(order.getId());
+        RepairOrder created = repairMapper.findById(order.getId());
+        auditService.record(principal, "REPAIR_SUBMIT", "REPAIR_ORDER", order.getId(), null,
+                Map.of("orderNo", order.getOrderNo(), "status", "SUBMITTED"));
+        notificationService.notifyRole("ADMIN", order.getId(), "NEW_REPAIR", "收到新报修",
+                "工单 " + order.getOrderNo() + " 等待管理员派单。", null);
+        return created;
     }
 
     public List<RepairOrder> list(UserPrincipal principal) {
@@ -240,6 +253,8 @@ public class RepairService {
         }
         if (repairMapper.findEvaluation(orderId) != null) throw new BusinessException(400, "该工单已经评价");
         repairMapper.insertEvaluation(orderId, principal.getId(), rating, normalizedComment);
+        auditService.record(principal, "REPAIR_EVALUATE", "REPAIR_ORDER", orderId, null,
+                Map.of("rating", rating, "comment", normalizedComment == null ? "" : normalizedComment));
         return repairMapper.findEvaluation(orderId);
     }
 
@@ -254,12 +269,24 @@ public class RepairService {
         if ("PROCESSING".equals(order.getStatus())) {
             throw new BusinessException(400, "工单正在处理中，不能改派");
         }
+        Long previousWorkerId = repairMapper.findAssignedWorkerId(orderId);
         User worker = userMapper.findById(request.getWorkerId());
         if (worker == null || !"WORKER".equals(worker.getRole()) || !Integer.valueOf(1).equals(worker.getStatus())) {
             throw new BusinessException(400, "维修人员无效");
         }
         repairMapper.insertAssignment(orderId, worker.getId(), principal.getId(), trimToNull(request.getRemark()));
         repairMapper.updateStatus(orderId, "ASSIGNED");
+        auditService.record(principal, "REPAIR_ASSIGN", "REPAIR_ORDER", orderId,
+                assignmentAuditValues(order.getStatus(), previousWorkerId),
+                assignmentAuditValues("ASSIGNED", worker.getId()));
+        notificationService.notifyUser(order.getStudentId(), orderId, "REPAIR_ASSIGNED", "报修已派单",
+                "工单 " + order.getOrderNo() + " 已分配维修人员 " + worker.getRealName() + "。", null);
+        notificationService.notifyUser(worker.getId(), orderId, "NEW_ASSIGNMENT", "收到维修工单",
+                "工单 " + order.getOrderNo() + " 已分配给你，请及时处理。", null);
+        if (previousWorkerId != null && !previousWorkerId.equals(worker.getId())) {
+            notificationService.notifyUser(previousWorkerId, orderId, "REPAIR_REASSIGNED", "工单已改派",
+                    "工单 " + order.getOrderNo() + " 已改派给其他维修人员。", null);
+        }
         return repairMapper.findById(orderId);
     }
 
@@ -289,6 +316,18 @@ public class RepairService {
         }
         repairMapper.insertHandling(orderId, principal.getId(), handleStatus, result.isEmpty() ? null : result);
         repairMapper.updateStatus(orderId, handleStatus);
+        auditService.record(principal, "REPAIR_HANDLE", "REPAIR_ORDER", orderId,
+                Map.of("status", order.getStatus()),
+                Map.of("status", handleStatus, "handleResult", result));
+        if ("COMPLETED".equals(handleStatus)) {
+            notificationService.notifyUser(order.getStudentId(), orderId, "REPAIR_COMPLETED", "维修已完成",
+                    "工单 " + order.getOrderNo() + " 已完成，请查看处理结果并评价。", null);
+            notificationService.notifyRole("ADMIN", orderId, "REPAIR_COMPLETED", "工单已完成",
+                    "工单 " + order.getOrderNo() + " 已由维修人员完成。", null);
+        } else {
+            notificationService.notifyUser(order.getStudentId(), orderId, "REPAIR_PROCESSING", "维修已开始",
+                    "工单 " + order.getOrderNo() + " 已开始处理。", null);
+        }
         return repairMapper.findById(orderId);
     }
 
@@ -315,8 +354,29 @@ public class RepairService {
             }
             default -> throw new BusinessException(403, "没有权限取消工单");
         }
+        Long assignedWorkerId = repairMapper.findAssignedWorkerId(orderId);
         repairMapper.updateStatus(orderId, "CANCELLED");
+        auditService.record(principal, "REPAIR_CANCEL", "REPAIR_ORDER", orderId,
+                Map.of("status", order.getStatus()), Map.of("status", "CANCELLED"));
+        if ("ADMIN".equals(principal.getRole())) {
+            notificationService.notifyUser(order.getStudentId(), orderId, "REPAIR_CANCELLED", "工单已取消",
+                    "工单 " + order.getOrderNo() + " 已由管理员取消。", null);
+            if (assignedWorkerId != null) {
+                notificationService.notifyUser(assignedWorkerId, orderId, "REPAIR_CANCELLED", "工单已取消",
+                        "工单 " + order.getOrderNo() + " 已取消，无需继续处理。", null);
+            }
+        } else {
+            notificationService.notifyRole("ADMIN", orderId, "REPAIR_CANCELLED", "学生取消了工单",
+                    "工单 " + order.getOrderNo() + " 已由学生取消。", null);
+        }
         return repairMapper.findById(orderId);
+    }
+
+    private Map<String, Object> assignmentAuditValues(String status, Long workerId) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("status", status);
+        values.put("workerId", workerId);
+        return values;
     }
 
     private String normalizeCategoryName(String name) {

@@ -8,6 +8,10 @@ server:
 spring:
   application:
     name: dorm-repair-api
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     # 默认连接项目自带的本地 MySQL 实例（端口 3307）。连接其他实例时请覆盖 DB_URL。
@@ -33,6 +37,8 @@ mybatis:
     map-underscore-to-camel-case: true
 
 app:
+  upload:
+    directory: "${UPLOAD_DIRECTORY:../.local/uploads}"
   jwt:
     # 仅供本地开发使用的默认密钥；生产环境必须通过 JWT_SECRET 环境变量覆盖。
     secret: "${JWT_SECRET:4I1rzs35fNQnVQtevij4ahgz9mijOxwVDrHG6udhjhaFydZAjll3XhVwOpYjyyyk}"

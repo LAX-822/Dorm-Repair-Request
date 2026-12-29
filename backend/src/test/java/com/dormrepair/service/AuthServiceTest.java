@@ -2,6 +2,7 @@ package com.dormrepair.service;
 
 import com.dormrepair.common.BusinessException;
 import com.dormrepair.dto.StudentRegistrationRequest;
+import com.dormrepair.dto.PasswordRecoveryRequest;
 import com.dormrepair.entity.User;
 import com.dormrepair.mapper.UserMapper;
 import com.dormrepair.security.JwtTokenProvider;
@@ -23,12 +24,14 @@ import static org.mockito.Mockito.when;
 class AuthServiceTest {
     private UserMapper userMapper;
     private BCryptPasswordEncoder passwordEncoder;
+    private NotificationService notificationService;
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
         userMapper = mock(UserMapper.class);
         passwordEncoder = new BCryptPasswordEncoder();
+        notificationService = mock(NotificationService.class);
         authService = new AuthService(
                 mock(AuthenticationManager.class),
                 userMapper,
@@ -37,7 +40,8 @@ class AuthServiceTest {
                                 "registration-test-secret-key-at-least-32-bytes".getBytes(StandardCharsets.UTF_8)),
                         60_000L
                 ),
-                passwordEncoder
+                passwordEncoder,
+                notificationService
         );
     }
 
@@ -76,5 +80,29 @@ class AuthServiceTest {
 
         assertEquals(409, exception.getStatus());
         verify(userMapper, never()).insertUser(any(User.class));
+    }
+
+    @Test
+    void passwordRecoveryOnlyNotifiesAdminsWhenIdentityMatches() {
+        User student = new User();
+        student.setId(12L);
+        student.setUsername("20241099");
+        student.setRealName("王同学");
+        student.setPhone("13800000099");
+        student.setRole("STUDENT");
+        when(userMapper.findByUsername("20241099")).thenReturn(student);
+
+        authService.requestPasswordRecovery(new PasswordRecoveryRequest(
+                "20241099", "王同学", "13800000099"
+        ));
+
+        verify(notificationService).notifyRole(
+                org.mockito.ArgumentMatchers.eq("ADMIN"),
+                org.mockito.ArgumentMatchers.isNull(),
+                org.mockito.ArgumentMatchers.eq("PASSWORD_RECOVERY"),
+                org.mockito.ArgumentMatchers.eq("收到学生找回密码申请"),
+                org.mockito.ArgumentMatchers.contains("20241099"),
+                org.mockito.ArgumentMatchers.eq("PASSWORD_RECOVERY:12")
+        );
     }
 }

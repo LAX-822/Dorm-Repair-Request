@@ -1,0 +1,226 @@
+package com.dormrepair.service;
+
+import com.dormrepair.common.BusinessException;
+import com.dormrepair.dto.RepairAttachmentInfo;
+import com.dormrepair.entity.RepairAttachment;
+import com.dormrepair.entity.RepairOrder;
+import com.dormrepair.mapper.AttachmentMapper;
+import com.dormrepair.security.UserPrincipal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageOutputStream;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+public class RepairAttachmentService {
+    private static final Logger log = LoggerFactory.getLogger(RepairAttachmentService.class);
+    private static final long MAX_UPLOAD_BYTES = 5L * 1024 * 1024;
+    private static final long MAX_IMAGE_PIXELS = 25_000_000L;
+    private static final int MAX_DIMENSION = 1920;
+    private static final int MAX_ATTACHMENTS_PER_ORDER = 5;
+
+    private final AttachmentMapper attachmentMapper;
+    private final RepairService repairService;
+    private final Path storageDirectory;
+
+    public RepairAttachmentService(AttachmentMapper attachmentMapper,
+                                   RepairService repairService,
+                                   @Value("${app.upload.directory}") String storageDirectory) {
+        this.attachmentMapper = attachmentMapper;
+        this.repairService = repairService;
+        this.storageDirectory = Path.of(storageDirectory).toAbsolutePath().normalize();
+    }
+
+    @Transactional
+    public RepairAttachmentInfo upload(Long orderId, MultipartFile file, UserPrincipal principal) {
+        if (!"STUDENT".equals(principal.getRole())) {
+            throw new BusinessException(403, "只有学生可以上传报修图片");
+        }
+        RepairOrder order = repairService.detail(orderId, principal);
+        if (!"SUBMITTED".equals(order.getStatus())) {
+            throw new BusinessException(400, "工单提交后、派单前才可以添加图片");
+        }
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(400, "请选择图片文件");
+        }
+        if (file.getSize() > MAX_UPLOAD_BYTES) {
+            throw new BusinessException(400, "单张图片不能超过 5 MB");
+        }
+        if (attachmentMapper.countByOrder(orderId) >= MAX_ATTACHMENTS_PER_ORDER) {
+            throw new BusinessException(400, "每张工单最多上传 5 张图片");
+        }
+
+        ProcessedImage image = process(file);
+        String storageKey = UUID.randomUUID() + (image.png() ? ".png" : ".jpg");
+        Path destination = storageDirectory.resolve(storageKey).normalize();
+        if (!destination.getParent().equals(storageDirectory)) {
+            throw new IllegalStateException("图片存储路径超出配置目录");
+        }
+
+        try {
+            Files.createDirectories(storageDirectory);
+            Files.write(destination, image.bytes());
+        } catch (IOException ex) {
+            log.error("工单图片保存失败", ex);
+            throw new BusinessException(500, "图片保存失败，请稍后重试");
+        }
+
+        RepairAttachment attachment = new RepairAttachment();
+        attachment.setOrderId(orderId);
+        attachment.setUploaderId(principal.getId());
+        attachment.setStorageKey(storageKey);
+        attachment.setOriginalName(safeOriginalName(file.getOriginalFilename(), image.png()));
+        attachment.setMediaType(image.png() ? "image/png" : "image/jpeg");
+        attachment.setFileSize((long) image.bytes().length);
+        attachment.setWidth(image.width());
+        attachment.setHeight(image.height());
+        try {
+            attachmentMapper.insert(attachment);
+        } catch (DataAccessException ex) {
+            try {
+                Files.deleteIfExists(destination);
+            } catch (IOException cleanupException) {
+                log.error("数据库写入失败后清理工单图片失败", cleanupException);
+            }
+            throw ex;
+        }
+        return RepairAttachmentInfo.from(attachment);
+    }
+
+    public List<RepairAttachmentInfo> list(Long orderId, UserPrincipal principal) {
+        repairService.detail(orderId, principal);
+        return attachmentMapper.listByOrder(orderId).stream().map(RepairAttachmentInfo::from).toList();
+    }
+
+    public StoredImage read(Long attachmentId, UserPrincipal principal) {
+        RepairAttachment attachment = attachmentMapper.findById(attachmentId);
+        if (attachment == null) throw new BusinessException(404, "图片附件不存在");
+        repairService.detail(attachment.getOrderId(), principal);
+        Path file = storageDirectory.resolve(attachment.getStorageKey()).normalize();
+        if (!file.getParent().equals(storageDirectory)) {
+            throw new IllegalStateException("图片存储路径超出配置目录");
+        }
+        try {
+            return new StoredImage(Files.readAllBytes(file), attachment.getMediaType(), attachment.getOriginalName());
+        } catch (IOException ex) {
+            log.error("工单图片读取失败，附件ID={}", attachmentId, ex);
+            throw new BusinessException(500, "图片暂时无法读取，请联系管理员");
+        }
+    }
+
+    private ProcessedImage process(MultipartFile file) {
+        try {
+            byte[] input = file.getBytes();
+            try (ImageInputStream imageInput = ImageIO.createImageInputStream(new ByteArrayInputStream(input))) {
+                if (imageInput == null) throw invalidImage();
+                Iterator<ImageReader> readers = ImageIO.getImageReaders(imageInput);
+                if (!readers.hasNext()) throw invalidImage();
+                ImageReader reader = readers.next();
+                try {
+                    reader.setInput(imageInput, true, true);
+                    String format = reader.getFormatName().toLowerCase(Locale.ROOT);
+                    boolean png = "png".equals(format);
+                    if (!png && !"jpeg".equals(format) && !"jpg".equals(format)) {
+                        throw new BusinessException(400, "仅支持真实 JPEG 或 PNG 图片");
+                    }
+                    int width = reader.getWidth(0);
+                    int height = reader.getHeight(0);
+                    if (width < 1 || height < 1 || (long) width * height > MAX_IMAGE_PIXELS) {
+                        throw new BusinessException(400, "图片尺寸无效或过大");
+                    }
+                    BufferedImage decoded = reader.read(0);
+                    BufferedImage resized = resize(decoded, width, height);
+                    byte[] output = encode(resized, png);
+                    if (output.length > MAX_UPLOAD_BYTES) {
+                        throw new BusinessException(400, "图片压缩后仍超过 5 MB，请缩小图片后重试");
+                    }
+                    return new ProcessedImage(output, png, resized.getWidth(), resized.getHeight());
+                } finally {
+                    reader.dispose();
+                }
+            }
+        } catch (IOException ex) {
+            throw new BusinessException(400, "图片文件损坏或无法解码");
+        }
+    }
+
+    private BufferedImage resize(BufferedImage source, int width, int height) {
+        double scale = Math.min(1d, (double) MAX_DIMENSION / Math.max(width, height));
+        int targetWidth = Math.max(1, (int) Math.round(width * scale));
+        int targetHeight = Math.max(1, (int) Math.round(height * scale));
+        if (targetWidth == width && targetHeight == height) return source;
+
+        int imageType = source.getColorModel().hasAlpha()
+                ? BufferedImage.TYPE_INT_ARGB
+                : BufferedImage.TYPE_INT_RGB;
+        BufferedImage target = new BufferedImage(targetWidth, targetHeight, imageType);
+        Graphics2D graphics = target.createGraphics();
+        try {
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            graphics.drawImage(source, 0, 0, targetWidth, targetHeight, null);
+        } finally {
+            graphics.dispose();
+        }
+        return target;
+    }
+
+    private byte[] encode(BufferedImage image, boolean png) throws IOException {
+        String format = png ? "png" : "jpeg";
+        Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName(format);
+        if (!writers.hasNext()) throw new BusinessException(500, "服务器缺少图片编码器");
+        ImageWriter writer = writers.next();
+        try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+             ImageOutputStream output = ImageIO.createImageOutputStream(bytes)) {
+            writer.setOutput(output);
+            ImageWriteParam parameters = writer.getDefaultWriteParam();
+            if (!png && parameters.canWriteCompressed()) {
+                parameters.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                parameters.setCompressionQuality(0.82f);
+            }
+            writer.write(null, new IIOImage(image, null, null), parameters);
+            output.flush();
+            return bytes.toByteArray();
+        } finally {
+            writer.dispose();
+        }
+    }
+
+    private String safeOriginalName(String originalName, boolean png) {
+        String name = originalName == null ? "" : originalName.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}]", "").trim();
+        if (name.isEmpty()) return png ? "repair-image.png" : "repair-image.jpg";
+        return name.length() > 255 ? name.substring(name.length() - 255) : name;
+    }
+
+    private BusinessException invalidImage() {
+        return new BusinessException(400, "文件不是有效的 JPEG 或 PNG 图片");
+    }
+
+    private record ProcessedImage(byte[] bytes, boolean png, int width, int height) { }
+
+    public record StoredImage(byte[] bytes, String mediaType, String originalName) { }
+}

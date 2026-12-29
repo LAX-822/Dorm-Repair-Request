@@ -135,6 +135,24 @@ CREATE TABLE IF NOT EXISTS repair_order (
     CONSTRAINT fk_repair_order_room FOREIGN KEY (room_id) REFERENCES dorm_room(id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT='维修工单表';
 
+CREATE TABLE IF NOT EXISTS repair_attachment (
+    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    order_id        BIGINT       NOT NULL COMMENT '关联工单',
+    uploader_id     BIGINT       NOT NULL COMMENT '上传用户',
+    storage_key     VARCHAR(80)  NOT NULL COMMENT '随机存储文件名',
+    original_name   VARCHAR(255) NOT NULL COMMENT '原始文件名',
+    media_type      VARCHAR(40)  NOT NULL COMMENT '服务端识别的 MIME 类型',
+    file_size       BIGINT       NOT NULL COMMENT '压缩后大小（字节）',
+    width           INT          NOT NULL COMMENT '图片宽度',
+    height          INT          NOT NULL COMMENT '图片高度',
+    create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_repair_attachment_storage_key (storage_key),
+    KEY idx_repair_attachment_order (order_id),
+    CONSTRAINT fk_repair_attachment_order FOREIGN KEY (order_id) REFERENCES repair_order(id),
+    CONSTRAINT fk_repair_attachment_uploader FOREIGN KEY (uploader_id) REFERENCES sys_user(id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT='工单图片附件';
+
 CREATE TABLE IF NOT EXISTS repair_assignment (
     id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
     order_id    BIGINT      NOT NULL COMMENT '工单',
@@ -179,6 +197,44 @@ CREATE TABLE IF NOT EXISTS repair_evaluation (
     CONSTRAINT fk_repair_evaluation_order FOREIGN KEY (order_id) REFERENCES repair_order(id),
     CONSTRAINT fk_repair_evaluation_student FOREIGN KEY (student_id) REFERENCES sys_user(id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT='报修评价表';
+
+CREATE TABLE IF NOT EXISTS repair_notification (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    user_id     BIGINT       NOT NULL COMMENT '接收用户',
+    order_id    BIGINT       DEFAULT NULL COMMENT '关联工单',
+    type        VARCHAR(40)  NOT NULL COMMENT '通知类型',
+    title       VARCHAR(120) NOT NULL COMMENT '标题',
+    content     VARCHAR(500) NOT NULL COMMENT '通知内容',
+    dedupe_key  VARCHAR(191) DEFAULT NULL COMMENT '周期提醒去重键',
+    is_read     TINYINT      NOT NULL DEFAULT 0 COMMENT '0 未读 / 1 已读',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_time   DATETIME     DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_repair_notification_dedupe (dedupe_key),
+    KEY idx_repair_notification_user_unread (user_id, is_read, create_time),
+    KEY idx_repair_notification_order (order_id),
+    CONSTRAINT fk_repair_notification_user FOREIGN KEY (user_id) REFERENCES sys_user(id),
+    CONSTRAINT fk_repair_notification_order FOREIGN KEY (order_id) REFERENCES repair_order(id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT='站内通知';
+
+CREATE TABLE IF NOT EXISTS audit_event (
+    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    actor_id        BIGINT       DEFAULT NULL COMMENT '操作用户ID快照',
+    actor_username  VARCHAR(50)  NOT NULL COMMENT '操作账号快照',
+    actor_name      VARCHAR(50)  NOT NULL COMMENT '操作人姓名快照',
+    actor_role      VARCHAR(20)  NOT NULL COMMENT '操作角色快照',
+    action          VARCHAR(60)  NOT NULL COMMENT '操作类型',
+    entity_type     VARCHAR(40)  NOT NULL COMMENT '实体类型',
+    entity_id       BIGINT       DEFAULT NULL COMMENT '实体ID',
+    old_values      JSON         DEFAULT NULL COMMENT '变更前数据',
+    new_values      JSON         DEFAULT NULL COMMENT '变更后数据',
+    remote_addr     VARCHAR(64)  DEFAULT NULL COMMENT '请求来源地址',
+    create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_audit_event_entity (entity_type, entity_id, create_time),
+    KEY idx_audit_event_actor (actor_id, create_time),
+    CONSTRAINT fk_audit_event_actor FOREIGN KEY (actor_id) REFERENCES sys_user(id) ON DELETE SET NULL
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT='不可变操作审计事件';
 
 -- -------------------------------------------------------------
 -- 联调演示工单（覆盖各角色和工单状态）

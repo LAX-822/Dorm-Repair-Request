@@ -16,6 +16,7 @@ import {
 } from '@element-plus/icons-vue'
 
 import BrandMark from '@/components/BrandMark.vue'
+import NotificationBell from '@/components/NotificationBell.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
@@ -145,6 +146,7 @@ async function handleUserCommand(command) {
         </div>
 
         <div class="topbar-right">
+          <NotificationBell />
           <span class="phase-chip">
             <i aria-hidden="true"></i>
             核心功能 · 已上线

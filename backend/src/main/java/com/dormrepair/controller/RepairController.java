@@ -2,6 +2,7 @@ package com.dormrepair.controller;
 
 import com.dormrepair.common.ApiResponse;
 import com.dormrepair.dto.RepairAssignRequest;
+import com.dormrepair.dto.RepairAttachmentInfo;
 import com.dormrepair.dto.RepairEvaluationRequest;
 import com.dormrepair.dto.RepairHandleRequest;
 import com.dormrepair.dto.RepairStats;
@@ -14,11 +15,14 @@ import com.dormrepair.entity.RepairOrder;
 import com.dormrepair.entity.User;
 import com.dormrepair.security.UserPrincipal;
 import com.dormrepair.service.RepairService;
+import com.dormrepair.service.RepairAttachmentService;
 import com.dormrepair.common.BusinessException;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.MediaType;
 
 import java.util.List;
 import java.util.Map;
@@ -27,9 +31,11 @@ import java.util.Map;
 @RequestMapping("/api/repairs")
 public class RepairController {
     private final RepairService repairService;
+    private final RepairAttachmentService attachmentService;
 
-    public RepairController(RepairService repairService) {
+    public RepairController(RepairService repairService, RepairAttachmentService attachmentService) {
         this.repairService = repairService;
+        this.attachmentService = attachmentService;
     }
 
     @GetMapping("/buildings")
@@ -90,6 +96,20 @@ public class RepairController {
     public ApiResponse<RepairOrder> detail(@PathVariable Long id,
                                            @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(repairService.detail(id, principal));
+    }
+
+    @GetMapping("/{id}/attachments")
+    public ApiResponse<List<RepairAttachmentInfo>> attachments(@PathVariable Long id,
+                                                               @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.success(attachmentService.list(id, principal));
+    }
+
+    @PostMapping(value = "/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('STUDENT')")
+    public ApiResponse<RepairAttachmentInfo> uploadAttachment(@PathVariable Long id,
+                                                              @RequestPart("file") MultipartFile file,
+                                                              @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.success("图片上传成功", attachmentService.upload(id, file, principal));
     }
 
     @GetMapping("/{id}/handling")

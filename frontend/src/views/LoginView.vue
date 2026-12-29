@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import { ArrowRight, DataLine, Lock, Tools, User } from '@element-plus/icons-vue'
 
 import BrandMark from '@/components/BrandMark.vue'
-import { registerStudent } from '@/api/auth'
+import { registerStudent, requestPasswordRecovery } from '@/api/auth'
 import { getHealth } from '@/api/system'
 import { useAuthStore } from '@/stores/auth'
 import { resolveSafeRedirect } from '@/utils/redirect'
@@ -34,6 +34,7 @@ const registrationForm = reactive({
   roomNo: '',
 })
 const registering = ref(false)
+const recovering = ref(false)
 const rememberMe = ref(false)
 const submitting = ref(false)
 
@@ -77,6 +78,7 @@ async function checkBackend() {
 }
 
 function fillDemo(account) {
+  switchMode('login')
   form.username = account.username
   form.password = account.password
   formRef.value?.clearValidate()
@@ -120,6 +122,37 @@ async function handleRegister() {
   if (!registrationForm.realName.trim()) {
     ElMessage.warning('请输入真实姓名')
     return
+  }
+
+  async function handlePasswordRecovery() {
+    if (submitting.value) return
+    if (!form.username.trim() || !registrationForm.realName.trim() || !registrationForm.phone.trim()) {
+      ElMessage.warning('请填写学号、真实姓名和注册手机号')
+      return
+    }
+    submitting.value = true
+    try {
+      await requestPasswordRecovery({
+        username: form.username.trim(),
+        realName: registrationForm.realName.trim(),
+        phone: registrationForm.phone.trim(),
+      })
+      ElMessage.success('找回申请已提交，请联系管理员核验身份并重置密码')
+      recovering.value = false
+    } catch (error) {
+      ElMessage.error(error.message || '找回申请提交失败，请稍后重试')
+    } finally {
+      submitting.value = false
+    }
+  }
+
+  function switchMode(mode) {
+    registering.value = mode === 'register'
+    recovering.value = mode === 'recover'
+    form.password = ''
+    registrationForm.realName = ''
+    registrationForm.phone = ''
+    formRef.value?.clearValidate()
   }
   if (form.password.length < 8 || form.password.length > 72) {
     ElMessage.warning('注册密码长度需要为 8 到 72 位')
@@ -383,8 +416,8 @@ onBeforeUnmount(() => {
               <span class="dot" aria-hidden="true"></span>
               <span>{{ statusLabel }}</span>
             </button>
-            <h2>{{ registering ? '创建学生账号' : '欢迎回来' }}</h2>
-            <p>{{ registering ? '注册后即可提交报修并跟踪处理进度' : '登录后进入宿舍报修工作台' }}</p>
+            <h2>{{ registering ? '创建学生账号' : recovering ? '申请找回密码' : '欢迎回来' }}</h2>
+            <p>{{ registering ? '注册后即可提交报修并跟踪处理进度' : recovering ? '提交账号与注册信息，由管理员核验后重置' : '登录后进入宿舍报修工作台' }}</p>
           </div>
 
           <el-form
@@ -398,15 +431,15 @@ onBeforeUnmount(() => {
             <el-form-item label="账号" prop="username">
               <el-input
                 v-model.trim="form.username"
-                :placeholder="registering ? '请输入学号或常用账号' : '学号 / 工号 / 管理员账号'"
+                :placeholder="registering || recovering ? '请输入学号' : '学号 / 工号 / 管理员账号'"
                 autocomplete="username"
                 :prefix-icon="User"
                 clearable
-                @keyup.enter="registering ? handleRegister() : handleLogin()"
+                @keyup.enter="registering ? handleRegister() : recovering ? handlePasswordRecovery() : handleLogin()"
               />
             </el-form-item>
 
-            <el-form-item label="密码" prop="password">
+            <el-form-item v-if="!recovering" label="密码" prop="password">
               <el-input
                 v-model="form.password"
                 type="password"
@@ -418,14 +451,14 @@ onBeforeUnmount(() => {
               />
             </el-form-item>
 
-            <template v-if="registering">
+            <template v-if="registering || recovering">
               <el-form-item label="真实姓名">
                 <el-input v-model.trim="registrationForm.realName" placeholder="请输入真实姓名" />
               </el-form-item>
-              <el-form-item label="手机号（选填）">
-                <el-input v-model.trim="registrationForm.phone" placeholder="便于维修人员联系" />
+              <el-form-item :label="recovering ? '注册手机号' : '手机号（选填）'">
+                <el-input v-model.trim="registrationForm.phone" :placeholder="recovering ? '用于管理员核验身份' : '便于维修人员联系'" />
               </el-form-item>
-              <div class="registration-location">
+              <div v-if="registering" class="registration-location">
                 <el-form-item label="宿舍楼（选填）">
                   <el-input v-model.trim="registrationForm.buildingName" placeholder="如：1号楼" />
                 </el-form-item>
@@ -435,25 +468,28 @@ onBeforeUnmount(() => {
               </div>
             </template>
 
-            <div v-else class="form-options">
+            <div v-if="!registering && !recovering" class="form-options">
               <el-checkbox v-model="rememberMe">记住账号</el-checkbox>
-              <span class="form-hint">忘记密码请联系宿管老师</span>
+              <el-button link type="primary" class="form-hint" @click="switchMode('recover')">忘记密码？</el-button>
             </div>
 
             <el-button
               class="submit-btn"
               type="primary"
               :loading="submitting"
-              @click="registering ? handleRegister() : handleLogin()"
+              @click="registering ? handleRegister() : recovering ? handlePasswordRecovery() : handleLogin()"
             >
-              <span>{{ submitting ? (registering ? '正在注册…' : '正在登录…') : (registering ? '注册并登录' : '登录') }}</span>
+              <span>{{ submitting ? (registering ? '正在注册…' : recovering ? '正在提交…' : '正在登录…') : (registering ? '注册并登录' : recovering ? '提交找回申请' : '登录') }}</span>
               <el-icon v-if="!submitting" class="submit-arrow"><ArrowRight /></el-icon>
             </el-button>
           </el-form>
 
-          <div class="register-switch">
+          <div v-if="recovering" class="register-switch">
+            <el-button link type="primary" @click="switchMode('login')">返回登录</el-button>
+          </div>
+          <div v-else class="register-switch">
             {{ registering ? '已经有账号？' : '还没有学生账号？' }}
-            <el-button link type="primary" @click="registering = !registering">
+            <el-button link type="primary" @click="switchMode(registering ? 'login' : 'register')">
               {{ registering ? '返回登录' : '立即注册' }}
             </el-button>
           </div>

@@ -35,17 +35,60 @@
     </sql>
 
     <select id="listBuildings" resultType="com.dormrepair.entity.DormBuilding">
-        SELECT id, name FROM dorm_building WHERE status = 1 ORDER BY id
+        SELECT id, name, description, status FROM dorm_building WHERE status = 1 ORDER BY id
     </select>
+    <select id="listAllBuildings" resultType="com.dormrepair.entity.DormBuilding">
+        SELECT id, name, description, status FROM dorm_building ORDER BY id
+    </select>
+    <select id="findBuilding" resultType="com.dormrepair.entity.DormBuilding">
+        SELECT id, name, description, status FROM dorm_building WHERE id = #{id}
+    </select>
+    <insert id="insertBuilding" parameterType="com.dormrepair.entity.DormBuilding" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO dorm_building (name, description, status)
+        VALUES (#{name}, #{description}, #{status})
+    </insert>
+    <update id="updateBuilding" parameterType="com.dormrepair.entity.DormBuilding">
+        UPDATE dorm_building SET name = #{name}, description = #{description}, status = #{status}
+        WHERE id = #{id}
+    </update>
     <select id="listRooms" resultType="com.dormrepair.entity.DormRoom">
-        SELECT id, building_id AS buildingId, room_no AS roomNo, floor
-        FROM dorm_room WHERE status = 1
-        <if test="buildingId != null">AND building_id = #{buildingId}</if>
-        ORDER BY room_no
+        SELECT r.id, r.building_id AS buildingId, r.room_no AS roomNo, r.floor, r.status,
+               b.name AS buildingName
+        FROM dorm_room r
+        JOIN dorm_building b ON b.id = r.building_id AND b.status = 1
+        WHERE r.status = 1
+        <if test="buildingId != null">AND r.building_id = #{buildingId}</if>
+        ORDER BY r.room_no
+    </select>
+    <select id="listAllRooms" resultType="com.dormrepair.entity.DormRoom">
+        SELECT r.id, r.building_id AS buildingId, r.room_no AS roomNo, r.floor, r.status,
+               b.name AS buildingName
+        FROM dorm_room r JOIN dorm_building b ON b.id = r.building_id
+        <where><if test="buildingId != null">r.building_id = #{buildingId}</if></where>
+        ORDER BY b.id, r.room_no
     </select>
     <select id="findRoom" resultType="com.dormrepair.entity.DormRoom">
-        SELECT id, building_id AS buildingId, room_no AS roomNo, floor
-        FROM dorm_room WHERE id = #{roomId} AND status = 1
+        SELECT r.id, r.building_id AS buildingId, r.room_no AS roomNo, r.floor, r.status,
+               b.name AS buildingName
+        FROM dorm_room r JOIN dorm_building b ON b.id = r.building_id AND b.status = 1
+        WHERE r.id = #{roomId} AND r.status = 1
+    </select>
+    <select id="findRoomById" resultType="com.dormrepair.entity.DormRoom">
+        SELECT r.id, r.building_id AS buildingId, r.room_no AS roomNo, r.floor, r.status,
+               b.name AS buildingName
+        FROM dorm_room r JOIN dorm_building b ON b.id = r.building_id
+        WHERE r.id = #{id}
+    </select>
+    <insert id="insertRoom" parameterType="com.dormrepair.entity.DormRoom" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO dorm_room (building_id, room_no, floor, status)
+        VALUES (#{buildingId}, #{roomNo}, #{floor}, #{status})
+    </insert>
+    <update id="updateRoom" parameterType="com.dormrepair.entity.DormRoom">
+        UPDATE dorm_room SET building_id = #{buildingId}, room_no = #{roomNo}, floor = #{floor}, status = #{status}
+        WHERE id = #{id}
+    </update>
+    <select id="countOrdersByRoom" resultType="long">
+        SELECT COUNT(*) FROM repair_order WHERE room_id = #{roomId}
     </select>
     <select id="listWorkers" resultType="com.dormrepair.entity.User">
         SELECT id, username, real_name AS realName, role, status
@@ -123,6 +166,21 @@
         SELECT COUNT(*) FROM repair_order o
         JOIN repair_assignment a ON a.order_id = o.id
         WHERE a.worker_id = #{workerId} AND o.status = #{status}
+    </select>
+    <select id="findOverdueSubmittedOrders" resultType="long">
+        SELECT id FROM repair_order WHERE status = 'SUBMITTED' AND create_time &lt;= #{cutoff}
+    </select>
+    <select id="findOverdueAssignedOrders" resultType="map">
+        SELECT o.id AS orderId, a.worker_id AS workerId
+        FROM repair_order o
+        JOIN repair_assignment a ON a.order_id = o.id
+        WHERE o.status = 'ASSIGNED' AND a.assigned_time &lt;= #{cutoff}
+    </select>
+    <select id="findOverdueProcessingOrders" resultType="map">
+        SELECT o.id AS orderId, a.worker_id AS workerId
+        FROM repair_order o
+        JOIN repair_assignment a ON a.order_id = o.id
+        WHERE o.status = 'PROCESSING' AND o.update_time &lt;= #{cutoff}
     </select>
     <update id="updateStatus">
         UPDATE repair_order SET status = #{status} WHERE id = #{id}

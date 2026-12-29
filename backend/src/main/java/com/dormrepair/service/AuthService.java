@@ -3,6 +3,7 @@ package com.dormrepair.service;
 import com.dormrepair.common.BusinessException;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
+import com.dormrepair.dto.PasswordRecoveryRequest;
 import com.dormrepair.dto.StudentRegistrationRequest;
 import com.dormrepair.dto.UserInfo;
 import com.dormrepair.entity.User;
@@ -37,15 +38,18 @@ public class AuthService {
     private final UserMapper userMapper;
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder;
+    private final NotificationService notificationService;
 
     public AuthService(AuthenticationManager authenticationManager,
                        UserMapper userMapper,
                        JwtTokenProvider jwtTokenProvider,
-                       PasswordEncoder passwordEncoder) {
+                       PasswordEncoder passwordEncoder,
+                       NotificationService notificationService) {
         this.authenticationManager = authenticationManager;
         this.userMapper = userMapper;
         this.jwtTokenProvider = jwtTokenProvider;
         this.passwordEncoder = passwordEncoder;
+        this.notificationService = notificationService;
     }
 
     public UserInfo registerStudent(StudentRegistrationRequest request) {
@@ -107,6 +111,24 @@ public class AuthService {
 
         String token = jwtTokenProvider.createToken(principal);
         return new LoginResponse(token, "Bearer", jwtTokenProvider.getExpirationSeconds(), UserInfo.from(user));
+    }
+
+    public void requestPasswordRecovery(PasswordRecoveryRequest request) {
+        User user = userMapper.findByUsername(request.username().trim());
+        boolean matched = user != null
+                && "STUDENT".equals(user.getRole())
+                && request.realName().trim().equals(user.getRealName())
+                && request.phone().trim().equals(user.getPhone());
+        if (matched) {
+            notificationService.notifyRole(
+                    "ADMIN",
+                    null,
+                    "PASSWORD_RECOVERY",
+                    "收到学生找回密码申请",
+                    "学生 " + user.getUsername() + "（" + user.getRealName() + "）申请找回密码，请核验身份后在用户管理中重置。",
+                    "PASSWORD_RECOVERY:" + user.getId()
+            );
+        }
     }
 
     public UserInfo getCurrentUser() {

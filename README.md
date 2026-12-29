@@ -1,6 +1,6 @@
 # DormCare · 学生宿舍报修系统
 
-> 基于 Vue 3 + Spring MVC + MyBatis 的宿舍报修系统，当前版本已打通“学生报修 → 管理员派单 → 维修员处理 → 学生评价”的核心业务闭环，并提供管理员用户/分类管理与统计看板。
+> 基于 Vue 3 + Spring MVC + MyBatis 的宿舍报修系统，已打通“学生报修 → 管理员派单 → 维修员处理 → 学生评价”闭环，并包含图片附件、站内通知与 SLA 提醒、楼栋房间管理、用户管理和操作审计。
 
 DormCare 面向高校学生宿舍场景：学生在线提交故障报修并跟踪进度，管理员统一查看工单、分配维修人员和处理异常工单，维修员记录处理过程与维修结果，学生在完工后评价服务。
 
@@ -16,10 +16,10 @@ DormCare 面向高校学生宿舍场景：学生在线提交故障报修并跟�
 
 | 角色 | 已实现功能 |
 | --- | --- |
-| 学生（STUDENT） | 自助注册、登录、提交报修（宿舍楼/房间、分类、紧急程度、标题、描述）、“我的报修”查询与筛选、查看工单详情与处理记录、取消尚未受理的工单、对已完成工单评价（1-5 星 + 评价内容，每单一次）、本地规则辅助分类与描述整理 |
-| 维修员（WORKER） | 登录、查看分配给自己的全部工单（进行中与历史完工/已取消工单）、记录“处理中”或“已完成”、查看处理记录、查看所属工单的完工评价 |
-| 管理员（ADMIN） | 登录、查看全部工单、分配待处理工单、改派已分配但尚未开工的工单、取消未完工工单、按状态/分类/关键字筛选、查看统计数据、管理员控制台（用户管理、分类管理、状态分布） |
-| 公共能力 | JWT 登录认证、路由守卫、401 自动退出、个人资料展示、后端/数据库健康检测、角色级接口权限、统一参数校验与异常响应 |
+| 学生（STUDENT） | 学号自助注册、提交找回密码申请、提交报修及最多 5 张 JPEG/PNG 图片、查看本人通知与工单进度、取消未受理工单、评价已完成工单、本地规则辅助分类与描述整理 |
+| 维修员（WORKER） | 查看分配给自己的工单及历史、收到新派单通知、记录处理进度/结果、查看处理记录与评价、收到 SLA 超时提醒 |
+| 管理员（ADMIN） | 工单分配/改派/取消、状态筛选与统计；新增楼栋房间管理、用户资料/角色/密码管理、分类管理、审计日志；接收未派单和超时处理提醒 |
+| 公共能力 | JWT 权限校验、通知铃铛与 30 秒未读轮询、服务端图片解码/压缩及授权读取、每分钟 SLA 扫描、生命周期操作审计 |
 
 ### 1.2 本轮修复内容
 
@@ -36,22 +36,24 @@ DormCare 面向高校学生宿舍场景：学生在线提交故障报修并跟�
 - 重复账号/重复分类返回 409；超长评价、空维修说明、非法评分返回 400；
 - 用户列表不再返回 `password` 字段（即使值为 null）；
 - 管理员不能停用当前登录账号；
+- 报修附件只允许真实 JPEG/PNG 图片，单张原文件不超过 5 MB、每单最多 5 张；服务端重新编码并存于非公开目录，读取需通过工单权限校验；
+- 登录页提供学生注册和找回密码申请；找回申请通过学号、姓名、注册手机号做公开接口匹配，并向管理员站内通知人工核验，管理员随后可在用户管理中重置密码；
+- 增加站内通知及未读数；SLA 扫描周期为 1 分钟，未派单 2 小时、派单未开始 4 小时、处理中 24 小时后提醒并按工单去重；
+- 管理员可维护楼栋、房间及用户资料/角色/密码；已有工单使用的房间只能停用，不能改楼栋或房间号；
+- 工单流转、用户、分类、楼栋和房间的关键管理操作会写入审计事件；
 - 工作台、侧边栏、顶栏、登录页的“第一阶段/待开发”文案与当前功能对齐，顶栏标题随当前页面变化；
 - 响应式侧栏修复：窗口宽度为 641-1180px（常见于笔记本缩放、窄窗口或分屏）时，左侧导航栏自动收为 78px 图标栏并保持可见，不再被隐藏；≤640px 时才切换为抽屉导航，工作台首屏在 ≤860px 时隐藏装饰插画，避免横向溢出；
 - README、接口示例、截图同步更新；
 - 修复本地主数据库中的楼栋名称乱码和一条损坏的旧测试工单，按 SQL 种子重新初始化（见第 12 节）；
-- 后端单元测试补充到 22 个，并配置 Surefire 以兼容 JDK 17+ 上 Mockito 的 self-attach。
+- 后端单元测试共 29 个，并配置 Surefire 以兼容 JDK 17+ 上 Mockito 的 self-attach。
 
-### 1.3 尚未实现的功能
+### 1.3 后续迭代方向
 
 以下功能不在当前版本范围内，属于后续迭代项：
 
-- 报修图片上传与查看；
-- 楼栋、房间的后台增删改管理（目前由 SQL 种子提供）；
-- 用户资料编辑、管理员重置用户密码、修改角色；
-- 消息通知、超时提醒、操作审计日志；
 - 服务端分页/全文搜索（当前列表接口返回全部数据，分页、筛选在前端完成，适合课程演示规模）；
-- 更细的工单状态（如“已接单”）与维修员拒单/退回流转。
+- 更细的工单状态（如“已接单”）与维修员拒单/退回流转；
+- 邮件/短信/浏览器推送等跨站外通知渠道。
 
 > 关于宿舍归属：当前业务规则允许学生为任意已启用的宿舍房间报修，没有强制限制为“本人房间”。种子数据中也存在同一学生为同楼不同房间报修的情况。如果设计要求“学生只能给本人所在房间报修”，需要在管理员用户资料中维护学生的房间，并在后端补充归属校验；这属于业务规则调整，当前版本保留为可代报修的设计。
 
@@ -213,7 +215,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup-local-mysql.ps1
 ### 4.6 构建与测试
 
 ```powershell
-# 后端单元测试（22 个）+ 打包
+# 后端单元测试（29 个）+ 打包
 cd backend
 mvn test
 mvn package
@@ -392,9 +394,12 @@ JwtAuthenticationFilter：验证签名与有效期 → 回查数据库 → 写�
 | `dorm_room` | 宿舍房间 | `building_id`、`room_no`、`floor`、`status`，`(building_id, room_no)` 唯一 |
 | `repair_category` | 报修分类 | `name` 唯一、`description`、`status` |
 | `repair_order` | 报修工单 | `order_no` 唯一、`student_id`、`building_id`、`room_id`、`title`、`description`、`category`、`urgency`、`status` |
+| `repair_attachment` | 工单图片附件 | `order_id`、随机 `storage_key`、服务端识别格式、压缩后大小与尺寸 |
 | `repair_assignment` | 工单分配/改派记录 | `order_id` 唯一（一张工单一名当前维修员）、`worker_id`、`assigned_by`、`remark`、`assigned_time` |
 | `repair_handling` | 维修处理记录 | `order_id`、`worker_id`、`handle_status`（PROCESSING/COMPLETED）、`handle_result`、`complete_time` |
 | `repair_evaluation` | 完工评价 | `order_id` 唯一、`student_id`、`rating`（1-5）、`comment` |
+| `repair_notification` | 站内通知 | `user_id`、工单、通知类型/内容、未读状态及 SLA 去重键 |
+| `audit_event` | 操作审计事件 | 操作者快照、动作、对象、JSON 变更前后值、来源地址和时间 |
 
 `sys_user` 字段：
 
@@ -421,7 +426,9 @@ JwtAuthenticationFilter：验证签名与有效期 → 回查数据库 → 写�
 - `repair_order`：学生/楼栋/房间外键，工单号唯一；
 - `repair_assignment`：工单外键、工单唯一（确保一张工单只有一条当前分配记录）、维修员/分配管理员外键；
 - `repair_handling`：工单/维修员外键；
-- `repair_evaluation`：工单唯一（确保每单只能评价一次）、评分 1-5 CHECK 约束、学生外键。
+- `repair_evaluation`：工单唯一（确保每单只能评价一次）、评分 1-5 CHECK 约束、学生外键；
+- `repair_attachment`、`repair_notification`：附件和通知均关联工单/用户，通知去重键唯一；
+- `audit_event`：记录操作者快照；删除用户后保留历史记录（操作者外键置空）。
 
 > `repair_assignment` 只保留当前分配，改派会覆盖原分配信息；`repair_handling` 保留历次处理记录。因此改派后旧维修员不再有该工单的查看权限，但历史处理记录仍保留在数据库中。
 
@@ -429,7 +436,7 @@ JwtAuthenticationFilter：验证签名与有效期 → 回查数据库 → 写�
 
 | 文件 | 用途 |
 | --- | --- |
-| `sql/dorm_repair.sql` | 创建数据库、8 张表、演示账号、楼栋/房间、报修分类、5 条覆盖各状态的演示工单及处理/评价数据；使用 `CREATE TABLE IF NOT EXISTS`、`INSERT IGNORE` 等，可重复执行 |
+| `sql/dorm_repair.sql` | 创建数据库、11 张表、演示账号、楼栋/房间、报修分类、5 条覆盖各状态的演示工单及处理/评价数据；使用 `CREATE TABLE IF NOT EXISTS`、`INSERT IGNORE` 等，可重复执行 |
 | `sql/create_app_user.sql` | 创建 `dorm_app` 账号并授予 `dorm_repair.*` 的业务权限；会重置为默认本地密码，仅建议在本地初始化时执行 |
 | `scripts/setup-local-mysql.ps1` | 初始化独立 MySQL 实例并自动执行以上 SQL，同时保存本地 root 密码 |
 
@@ -470,6 +477,7 @@ JwtAuthenticationFilter：验证签名与有效期 → 回查数据库 → 写�
 | GET | `/api/health` | 否 | 健康检查；数据库不可用时返回 503，`data` 中保留 `service` 标识 |
 | POST | `/api/auth/login` | 否 | 账号密码登录，返回 JWT（`expiresIn` 默认 28800 秒）与用户信息 |
 | POST | `/api/auth/register` | 否 | 学生自助注册；服务端固定创建 `STUDENT` 角色，密码 BCrypt 加密 |
+| POST | `/api/auth/password-recovery` | 否 | 提交找回密码申请；公开接口只做账号、姓名、注册手机号匹配，并向管理员发送人工核验通知，不直接重置密码 |
 | GET | `/api/auth/me` | 是 | 当前登录用户信息，用于刷新页面后恢复会话 |
 | POST | `/api/auth/logout` | 是 | 退出登录语义接口；JWT 无状态，前端清空本地令牌 |
 
@@ -489,9 +497,12 @@ JwtAuthenticationFilter：验证签名与有效期 → 回查数据库 → 写�
 | GET | `/api/repairs/{id}/handling` | 同上 | 处理记录列表（按时间倒序） |
 | GET | `/api/repairs/{id}/evaluation` | 同上 | 评价内容；未评价时 `data` 为 null |
 | POST | `/api/repairs/{id}/evaluation` | STUDENT（本人） | 评价已完成工单：`rating`（1-5）、`comment`（≤500 字） |
+| POST | `/api/repairs/{id}/attachments` | 工单所属学生（仅 SUBMITTED） | multipart 字段 `file`；仅真实 JPEG/PNG，≤5 MB，每单最多 5 张 |
+| GET | `/api/repairs/{id}/attachments` | 工单可见用户 | 获取附件元数据列表 |
 | POST | `/api/repairs/{id}/assign` | ADMIN | 分配 (`SUBMITTED`) 或改派 (`ASSIGNED`)：`workerId`、`remark` |
 | POST | `/api/repairs/{id}/handle` | WORKER（当前分配人） | 记录处理：`handleStatus` = `PROCESSING`/`COMPLETED`、`handleResult`；`COMPLETED` 时说明必填 |
 | POST | `/api/repairs/{id}/cancel` | 学生本人（仅 `SUBMITTED`）或 ADMIN（未完工/未取消） | 取消工单 |
+| GET | `/api/attachments/{id}/content` | 工单可见用户 | 私有图片内容；必须使用认证请求，不能通过公开静态 URL 访问 |
 
 示例：提交报修
 
@@ -558,25 +569,42 @@ Content-Type: application/json
 { "code": 409, "message": "分类名称已存在", "data": null }
 ```
 
-### 9.4 管理员接口（`/api/admin`，全部要求 ADMIN）
+### 9.4 站内通知接口（`/api/notifications`，需要登录）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/notifications?unreadOnly=false&limit=50` | 当前用户的通知列表（最多 100 条） |
+| GET | `/api/notifications/unread-count` | 当前用户未读通知数量 |
+| PATCH | `/api/notifications/{id}/read` | 将本人通知标记为已读 |
+
+派单、维修进度/完成、取消等事件会触发通知。后台每分钟检查 SLA：未派单超过 2 小时、已派单但未开始超过 4 小时、处理中超过 24 小时；同一工单/接收者/超时阶段只提醒一次。
+
+### 9.5 管理员接口（`/api/admin`，全部要求 ADMIN）
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/admin/users` | 用户列表（不返回密码字段） |
 | POST | `/api/admin/users` | 新增用户：`username`、`password`（6-50 位）、`realName`、`role`、`phone`、`email`、`gender`、`buildingName`、`roomNo`、`status` |
 | PATCH | `/api/admin/users/{id}/status` | 启用/停用账号：`{ "status": 0/1 }`；不能停用当前登录账号 |
+| PUT | `/api/admin/users/{id}` | 编辑姓名、角色、联系方式、性别及宿舍楼/房间资料 |
+| PATCH | `/api/admin/users/{id}/password` | 管理员重置密码：`{ "password": "至少 8 位新密码" }` |
+| GET/POST | `/api/admin/buildings` | 查询楼栋 / 新增楼栋 |
+| PUT/PATCH | `/api/admin/buildings/{id}`、`/api/admin/buildings/{id}/status` | 编辑楼栋资料 / 启用停用 |
+| GET/POST | `/api/admin/rooms` | 查询房间 / 新增房间；可使用 `buildingId` 筛选 |
+| PUT/PATCH | `/api/admin/rooms/{id}`、`/api/admin/rooms/{id}/status` | 编辑房间 / 启用停用；已被工单引用的房间位置不可修改 |
 | GET | `/api/admin/categories` | 全部分类（含停用） |
 | POST | `/api/admin/categories` | 新增分类：`name`（≤30，唯一）、`description`（≤200）、`status` |
 | PUT | `/api/admin/categories/{id}` | 编辑分类；改名会同步历史工单，分类可停用 |
 | DELETE | `/api/admin/categories/{id}` | 删除未被任何工单使用的分类；被使用时返回 400，请改为停用 |
 | GET | `/api/admin/stats` | 用户数、维修员数、工单总数及 `submitted/assigned/processing/completed/cancelled` 统计 |
+| GET | `/api/admin/audit-events?limit=100` | 最近审计事件（最多 200 条） |
 
 用户与角色约束：
 
 - 角色只能是 `ADMIN`、`STUDENT`、`WORKER`；
 - 新增用户密码长度 6-50 位；重复账号返回 409；
 - 邮箱填写时需符合邮箱格式；手机号、姓名、楼栋、房间等字段有长度限制；
-- 管理员创建用户时 `buildingName`、`roomNo` 可选，当前界面不采集这两项（可通过接口传入）。
+- 管理员创建/编辑学生时可选楼栋与房间；学生仍可为任意启用房间报修。
 
 ---
 
@@ -593,6 +621,9 @@ Content-Type: application/json
 | `JWT_SECRET` | 仓库内的 Base64 开发密钥 | JWT HMAC 密钥，Base64 编码且解码后至少 32 字节 |
 | `JWT_EXPIRATION_MS` | `28800000` | 令牌有效期（毫秒），默认 8 小时 |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | 允许跨源访问的前端 Origin，逗号分隔 |
+| `UPLOAD_DIRECTORY` | `../.local/uploads` | 报修图片私有存储目录；相对路径按后端进程工作目录解析，部署时应配置持久化磁盘路径 |
+
+图片上传的单文件上限为 5 MB、单个请求上限为 6 MB；仅支持 JPEG/PNG，每张工单最多 5 张图片。服务端会解码校验并重新编码，最长边缩放至 1920 像素。上传目录不要放在 Web 静态资源目录中。
 
 修改方式：在启动后端的终端设置环境变量，例如：
 
@@ -647,7 +678,7 @@ Dorm-Repair-Request/
 │       ├── main/resources/
 │       │   ├── application.yml
 │       │   └── mapper/                   # UserMapper.xml、RepairMapper.xml
-│       └── test/java/...                 # JWT、异常映射、报修业务规则单元测试（22 个）
+│       └── test/java/...                 # JWT、异常映射、认证、报修与图片附件规则单元测试（29 个）
 ├── frontend/                             # Vue 3 前端
 │   ├── package.json / package-lock.json
 │   ├── vite.config.js                    # 别名、开发代理、构建配置
@@ -664,7 +695,7 @@ Dorm-Repair-Request/
 │       ├── utils/                        # 本地存储、时间格式化、安全回跳
 │       └── views/                        # LoginView、DashboardView、RepairsView、AdminView、NotFoundView
 ├── sql/
-│   ├── dorm_repair.sql                   # 8 张业务表、种子账号/工单/处理/评价数据
+│   ├── dorm_repair.sql                   # 11 张业务表、种子账号/工单/处理/评价数据
 │   └── create_app_user.sql               # 应用数据库账号
 ├── scripts/
 │   ├── setup-local-mysql.ps1             # 初始化/升级项目独立 MySQL
@@ -695,14 +726,14 @@ Dorm-Repair-Request/
 
 | 验证项 | 结果 |
 | --- | --- |
-| 后端 `mvn test` | 通过：22 个单元测试，0 失败（JWT 4、异常映射 2、报修业务规则 16） |
+| 后端 `mvn test` | 通过：29 个单元测试，0 失败（JWT 4、异常映射 2、认证服务 3、报修业务规则 16、附件规则 4） |
 | 后端 `mvn package` | 通过，生成可执行 JAR |
 | 前端 `npm run build` | 通过，构建产物生成于 `frontend/dist` |
 | 隔离数据库 API 回归 | 68 项断言全部通过：权限 403、用户/密码脱敏、维修员历史工单、分类联动/改名/停用/删除限制、派单/改派/处理/评价/取消、参数校验、统计 |
 | 浏览器 UI 回归（无头 Edge） | 通过：动态分类下拉、学生界面取消工单、管理员按钮状态（提交=分配+取消、已分配=改派+取消、处理中仅取消、已完成仅详情）、管理员控制台含“已取消”、维修员历史完工工单与评价展示、移动端页面 |
 | 健康检查与数据库连接 | 通过：`/api/health` 返回 200，后端和数据库均为 UP |
 | 控制台与运行时异常 | 浏览器回归未发现 error 或未捕获异常 |
-| 主数据库 | 重建为 UTF-8 种子数据，8 张表、5 个用户、5 个分类、5 条工单、1 条评价；旧数据已备份（见 12.2） |
+| 项目本地数据库 | 已执行幂等升级脚本补齐附件、通知和审计表；原有用户/工单数据保留，新增接口可正常读取数据库数据 |
 | 文档截图 | 使用主库干净种子数据重新生成：登录/笔记本/移动端、工作台、学生/管理员工单页、管理员控制台、维修员评价详情 |
 
 ### 12.2 主数据库修复记录

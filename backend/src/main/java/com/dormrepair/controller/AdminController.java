@@ -3,12 +3,15 @@ package com.dormrepair.controller;
 import com.dormrepair.common.ApiResponse;
 import com.dormrepair.common.BusinessException;
 import com.dormrepair.dto.UserCreateRequest;
+import com.dormrepair.dto.UserUpdateRequest;
+import com.dormrepair.dto.PasswordResetRequest;
 import com.dormrepair.entity.RepairCategory;
 import com.dormrepair.entity.User;
 import com.dormrepair.mapper.RepairMapper;
 import com.dormrepair.mapper.UserMapper;
 import com.dormrepair.security.UserPrincipal;
 import com.dormrepair.service.RepairService;
+import com.dormrepair.service.AuditService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,6 +25,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,15 +41,18 @@ public class AdminController {
     private final RepairMapper repairMapper;
     private final RepairService repairService;
     private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
 
     public AdminController(UserMapper userMapper,
                            RepairMapper repairMapper,
                            RepairService repairService,
-                           PasswordEncoder passwordEncoder) {
+                           PasswordEncoder passwordEncoder,
+                           AuditService auditService) {
         this.userMapper = userMapper;
         this.repairMapper = repairMapper;
         this.repairService = repairService;
         this.passwordEncoder = passwordEncoder;
+        this.auditService = auditService;
     }
 
     @GetMapping("/users")
@@ -53,7 +61,9 @@ public class AdminController {
     }
 
     @PostMapping("/users")
-    public ApiResponse<User> createUser(@Valid @RequestBody UserCreateRequest request) {
+    @Transactional
+    public ApiResponse<User> createUser(@Valid @RequestBody UserCreateRequest request,
+                                        @AuthenticationPrincipal UserPrincipal principal) {
         String username = request.getUsername().trim();
         if (userMapper.findByUsername(username) != null) {
             throw new BusinessException(409, "账号已存在");
@@ -70,11 +80,13 @@ public class AdminController {
         user.setRoomNo(trimToNull(request.getRoomNo()));
         user.setStatus(request.getStatus() == null ? 1 : request.getStatus());
         userMapper.insertUser(user);
+        auditService.record(principal, "USER_CREATE", "USER", user.getId(), null, userAuditValues(user));
         user.setPassword(null);
         return ApiResponse.success("用户创建成功", user);
     }
 
     @PatchMapping("/users/{id}/status")
+    @Transactional
     public ApiResponse<Void> updateUserStatus(@PathVariable Long id,
                                               @RequestBody Map<String, Object> payload,
                                               @AuthenticationPrincipal UserPrincipal principal) {
@@ -89,8 +101,59 @@ public class AdminController {
         if (principal.getId().equals(id) && status == 0) {
             throw new BusinessException(400, "不能停用当前登录账号");
         }
+        if (target.getStatus() == 1 && status == 0 && "ADMIN".equals(target.getRole())
+                && userMapper.countActiveByRole("ADMIN") <= 1) {
+            throw new BusinessException(400, "不能停用最后一个管理员账号");
+        }
         userMapper.updateStatus(id, status);
+        auditService.record(principal, "USER_STATUS", "USER", id,
+                Map.of("status", target.getStatus()), Map.of("status", status));
         return ApiResponse.success("账号状态已更新", null);
+    }
+
+    @PutMapping("/users/{id}")
+    @Transactional
+    public ApiResponse<User> updateUser(@PathVariable Long id,
+                                        @Valid @RequestBody UserUpdateRequest request,
+                                        @AuthenticationPrincipal UserPrincipal principal) {
+        User user = userMapper.findById(id);
+        if (user == null) throw new BusinessException(404, "用户不存在");
+        String nextRole = request.role() == null ? user.getRole() : request.role();
+        if (principal.getId().equals(id) && !nextRole.equals(user.getRole())) {
+            throw new BusinessException(400, "不能修改自己的角色");
+        }
+        if ("ADMIN".equals(user.getRole()) && !"ADMIN".equals(nextRole)
+                && Integer.valueOf(1).equals(user.getStatus())
+                && userMapper.countActiveByRole("ADMIN") <= 1) {
+            throw new BusinessException(400, "不能移除最后一个管理员账号");
+        }
+        var oldValues = userAuditValues(user);
+        user.setRealName(request.realName().trim());
+        user.setRole(nextRole);
+        user.setPhone(trimToNull(request.phone()));
+        user.setEmail(trimToNull(request.email()));
+        user.setGender(request.gender() == null ? user.getGender() : request.gender());
+        user.setBuildingName(trimToNull(request.buildingName()));
+        user.setRoomNo(trimToNull(request.roomNo()));
+        userMapper.updateUser(user);
+        auditService.record(principal, "USER_UPDATE", "USER", id, oldValues, userAuditValues(user));
+        user.setPassword(null);
+        return ApiResponse.success("用户资料已更新", user);
+    }
+
+    @PatchMapping("/users/{id}/password")
+    @Transactional
+    public ApiResponse<Void> resetUserPassword(@PathVariable Long id,
+                                               @Valid @RequestBody PasswordResetRequest request,
+                                               @AuthenticationPrincipal UserPrincipal principal) {
+        User user = userMapper.findById(id);
+        if (user == null) throw new BusinessException(404, "用户不存在");
+        if (request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new BusinessException(400, "密码 UTF-8 编码长度不能超过 72 字节");
+        }
+        userMapper.updatePassword(id, passwordEncoder.encode(request.password()));
+        auditService.record(principal, "USER_PASSWORD_RESET", "USER", id, null, Map.of("passwordReset", true));
+        return ApiResponse.success("密码已重置", null);
     }
 
     @GetMapping("/categories")
@@ -99,20 +162,39 @@ public class AdminController {
     }
 
     @PostMapping("/categories")
-    public ApiResponse<RepairCategory> createCategory(@Valid @RequestBody RepairCategory category) {
-        return ApiResponse.success("分类创建成功", repairService.createCategory(category));
+    @Transactional
+    public ApiResponse<RepairCategory> createCategory(@Valid @RequestBody RepairCategory category,
+                                                       @AuthenticationPrincipal UserPrincipal principal) {
+        RepairCategory created = repairService.createCategory(category);
+        auditService.record(principal, "CATEGORY_CREATE", "CATEGORY", created.getId(), null, created);
+        return ApiResponse.success("分类创建成功", created);
     }
 
     @PutMapping("/categories/{id}")
+    @Transactional
     public ApiResponse<RepairCategory> updateCategory(@PathVariable Long id,
-                                                      @Valid @RequestBody RepairCategory category) {
-        return ApiResponse.success("分类已更新", repairService.updateCategory(id, category));
+                                                      @Valid @RequestBody RepairCategory category,
+                                                      @AuthenticationPrincipal UserPrincipal principal) {
+        RepairCategory old = repairMapper.findCategoryById(id);
+        RepairCategory updated = repairService.updateCategory(id, category);
+        auditService.record(principal, "CATEGORY_UPDATE", "CATEGORY", id, old, updated);
+        return ApiResponse.success("分类已更新", updated);
     }
 
     @DeleteMapping("/categories/{id}")
-    public ApiResponse<Void> deleteCategory(@PathVariable Long id) {
+    @Transactional
+    public ApiResponse<Void> deleteCategory(@PathVariable Long id,
+                                            @AuthenticationPrincipal UserPrincipal principal) {
+        RepairCategory old = repairMapper.findCategoryById(id);
         repairService.deleteCategory(id);
+        auditService.record(principal, "CATEGORY_DELETE", "CATEGORY", id, old, null);
         return ApiResponse.success("分类已删除", null);
+    }
+
+    @GetMapping("/audit-events")
+    public ApiResponse<List<Map<String, Object>>> auditEvents(
+            @RequestParam(defaultValue = "100") int limit) {
+        return ApiResponse.success(auditService.listRecent(limit));
     }
 
     @GetMapping("/stats")
@@ -143,5 +225,19 @@ public class AdminController {
         if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private Map<String, Object> userAuditValues(User user) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("username", user.getUsername());
+        values.put("realName", user.getRealName());
+        values.put("role", user.getRole());
+        values.put("phone", user.getPhone());
+        values.put("email", user.getEmail());
+        values.put("gender", user.getGender());
+        values.put("buildingName", user.getBuildingName());
+        values.put("roomNo", user.getRoomNo());
+        values.put("status", user.getStatus());
+        return values;
     }
 }

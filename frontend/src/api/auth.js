@@ -8,6 +8,10 @@ export function registerStudent(payload) {
   return http.post('/auth/register', payload)
 }
 
+export function requestPasswordRecovery(payload) {
+  return http.post('/auth/password-recovery', payload)
+}
+
 export function getCurrentUser() {
   return http.get('/auth/me')
 }

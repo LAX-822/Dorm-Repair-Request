@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dormrepair.mapper.AuditMapper">
+    <insert id="insert">
+        INSERT INTO audit_event
+            (actor_id, actor_username, actor_name, actor_role, action, entity_type, entity_id,
+             old_values, new_values, remote_addr)
+        VALUES
+            (#{actorId}, #{actorUsername}, #{actorName}, #{actorRole}, #{action}, #{entityType},
+             #{entityId}, #{oldValues}, #{newValues}, #{remoteAddr})
+    </insert>
+
+    <select id="listRecent" resultType="map">
+        SELECT id, actor_username AS actorUsername, actor_name AS actorName, actor_role AS actorRole,
+               action, entity_type AS entityType, entity_id AS entityId, old_values AS oldValues,
+               new_values AS newValues, remote_addr AS remoteAddr, create_time AS createTime
+        FROM audit_event
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>
