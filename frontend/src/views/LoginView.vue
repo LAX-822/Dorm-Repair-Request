@@ -124,36 +124,6 @@ async function handleRegister() {
     return
   }
 
-  async function handlePasswordRecovery() {
-    if (submitting.value) return
-    if (!form.username.trim() || !registrationForm.realName.trim() || !registrationForm.phone.trim()) {
-      ElMessage.warning('请填写学号、真实姓名和注册手机号')
-      return
-    }
-    submitting.value = true
-    try {
-      await requestPasswordRecovery({
-        username: form.username.trim(),
-        realName: registrationForm.realName.trim(),
-        phone: registrationForm.phone.trim(),
-      })
-      ElMessage.success('找回申请已提交，请联系管理员核验身份并重置密码')
-      recovering.value = false
-    } catch (error) {
-      ElMessage.error(error.message || '找回申请提交失败，请稍后重试')
-    } finally {
-      submitting.value = false
-    }
-  }
-
-  function switchMode(mode) {
-    registering.value = mode === 'register'
-    recovering.value = mode === 'recover'
-    form.password = ''
-    registrationForm.realName = ''
-    registrationForm.phone = ''
-    formRef.value?.clearValidate()
-  }
   if (form.password.length < 8 || form.password.length > 72) {
     ElMessage.warning('注册密码长度需要为 8 到 72 位')
     return
@@ -177,6 +147,37 @@ async function handleRegister() {
   } finally {
     submitting.value = false
   }
+}
+
+async function handlePasswordRecovery() {
+  if (submitting.value) return
+  if (!form.username.trim() || !registrationForm.realName.trim() || !registrationForm.phone.trim()) {
+    ElMessage.warning('请填写学号、真实姓名和注册手机号')
+    return
+  }
+  submitting.value = true
+  try {
+    await requestPasswordRecovery({
+      username: form.username.trim(),
+      realName: registrationForm.realName.trim(),
+      phone: registrationForm.phone.trim(),
+    })
+    ElMessage.success('找回申请已提交，请联系管理员核验身份并重置密码')
+    switchMode('login')
+  } catch (error) {
+    ElMessage.error(error.message || '找回申请提交失败，请稍后重试')
+  } finally {
+    submitting.value = false
+  }
+}
+
+function switchMode(mode) {
+  registering.value = mode === 'register'
+  recovering.value = mode === 'recover'
+  form.password = ''
+  registrationForm.realName = ''
+  registrationForm.phone = ''
+  formRef.value?.clearValidate()
 }
 
 onMounted(() => {
