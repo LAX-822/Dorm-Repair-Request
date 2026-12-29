@@ -1,7 +1,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { formatDateTime } from '@/utils/format'
 import {
   assignRepair,
   cancelRepair,
@@ -23,6 +25,8 @@ import {
   uploadRepairAttachment,
 } from '@/api/repairs'
 
+const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const role = computed(() => auth.role)
 const repairs = ref([])
@@ -169,54 +173,54 @@ async function submit() {
   } catch (error) {
     ElMessage.error(error?.message || '报修提交失败')
   }
+}
 
-  function selectRepairImages(event) {
-    const chosen = Array.from(event.target.files || [])
-    if (chosen.length > 5) {
-      ElMessage.warning('每张工单最多选择 5 张图片')
-      selectedImages.value = chosen.slice(0, 5)
-    } else {
-      selectedImages.value = chosen
-    }
-    const invalid = selectedImages.value.find((file) => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024)
-    if (invalid) {
-      ElMessage.warning('仅支持 JPEG/PNG 图片，且单张不能超过 5 MB')
-      selectedImages.value = selectedImages.value.filter((file) => ['image/jpeg', 'image/png'].includes(file.type) && file.size <= 5 * 1024 * 1024)
-    }
-    event.target.value = ''
+function selectRepairImages(event) {
+  const chosen = Array.from(event.target.files || [])
+  if (chosen.length > 5) {
+    ElMessage.warning('每张工单最多选择 5 张图片')
+    selectedImages.value = chosen.slice(0, 5)
+  } else {
+    selectedImages.value = chosen
   }
-
-  function clearAttachmentPreviews() {
-    for (const item of attachmentPreviews.value) URL.revokeObjectURL(item.url)
-    attachmentPreviews.value = []
+  const invalid = selectedImages.value.find((file) => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024)
+  if (invalid) {
+    ElMessage.warning('仅支持 JPEG/PNG 图片，且单张不能超过 5 MB')
+    selectedImages.value = selectedImages.value.filter((file) => ['image/jpeg', 'image/png'].includes(file.type) && file.size <= 5 * 1024 * 1024)
   }
+  event.target.value = ''
+}
 
-  async function loadAttachmentPreviews(orderId) {
-    clearAttachmentPreviews()
-    const response = await getRepairAttachments(orderId)
-    const metadata = response.data || []
-    const previews = await Promise.all(metadata.map(async (attachment) => {
-      const content = await getAttachmentContent(attachment.id)
-      return { ...attachment, url: URL.createObjectURL(content.data) }
-    }))
-    attachmentPreviews.value = previews
+function clearAttachmentPreviews() {
+  for (const item of attachmentPreviews.value) URL.revokeObjectURL(item.url)
+  attachmentPreviews.value = []
+}
+
+async function loadAttachmentPreviews(orderId) {
+  clearAttachmentPreviews()
+  const response = await getRepairAttachments(orderId)
+  const metadata = response.data || []
+  const previews = await Promise.all(metadata.map(async (attachment) => {
+    const blob = await getAttachmentContent(attachment.id)
+    return { ...attachment, url: URL.createObjectURL(blob) }
+  }))
+  attachmentPreviews.value = previews
+}
+
+async function uploadDetailImage(event) {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || !detailRepair.value) return
+  if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    ElMessage.warning('仅支持 JPEG/PNG 图片，且单张不能超过 5 MB')
+    return
   }
-
-  async function uploadDetailImage(event) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file || !detailRepair.value) return
-    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      ElMessage.warning('仅支持 JPEG/PNG 图片，且单张不能超过 5 MB')
-      return
-    }
-    try {
-      await uploadRepairAttachment(detailRepair.value.id, file)
-      await loadAttachmentPreviews(detailRepair.value.id)
-      ElMessage.success('图片上传成功')
-    } catch (error) {
-      ElMessage.error(error?.message || '图片上传失败')
-    }
+  try {
+    await uploadRepairAttachment(detailRepair.value.id, file)
+    await loadAttachmentPreviews(detailRepair.value.id)
+    ElMessage.success('图片上传成功')
+  } catch (error) {
+    ElMessage.error(error?.message || '图片上传失败')
   }
 }
 
@@ -332,7 +336,26 @@ async function confirmCancel(row) {
   }
 }
 
-onMounted(loadData)
+async function consumeOrderQuery() {
+  const rawOrderId = route.query.orderId
+  if (!rawOrderId) return
+  const orderId = Number(rawOrderId)
+  const nextQuery = { ...route.query }
+  delete nextQuery.orderId
+  await router.replace({ name: 'repairs', query: nextQuery })
+  if (Number.isInteger(orderId) && orderId > 0) {
+    await openDetail({ id: orderId })
+  }
+}
+
+watch(() => route.query.orderId, (newOrderId) => {
+  if (newOrderId) consumeOrderQuery()
+})
+
+onMounted(async () => {
+  await loadData()
+  await consumeOrderQuery()
+})
 onBeforeUnmount(clearAttachmentPreviews)
 </script>
 
@@ -485,7 +508,7 @@ onBeforeUnmount(clearAttachmentPreviews)
           <p v-if="!handlingRecords.length" class="empty-text">暂无处理记录</p>
           <div v-for="record in handlingRecords" :key="record.id" class="record-item">
             <strong>{{ statusLabel(record.handleStatus) }}</strong>
-            <span>{{ record.workerName }} · {{ record.createTime || '时间未知' }}</span>
+            <span>{{ record.workerName }} · {{ record.createTime ? formatDateTime(record.createTime, { seconds: true }) : '时间未知' }}</span>
             <p>{{ record.handleResult || '暂无处理说明' }}</p>
           </div>
         </section>

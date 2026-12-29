@@ -56,4 +56,8 @@ public class NotificationService {
             notifyUser(userId, orderId, type, title, content, dedupeKey);
         }
     }
+
+    public void releaseDedupeByPrefix(String prefix) {
+        notificationMapper.releaseDedupeByPrefix(prefix);
+    }
 }

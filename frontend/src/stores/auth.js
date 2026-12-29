@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { getCurrentUser, login as loginRequest, logout as logoutRequest } from '@/api/auth'
+import { setUnauthorizedHandler } from '@/api/http'
 import {
   clearAuthStorage,
   getStoredToken,
@@ -13,6 +14,10 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref(getStoredUser())
   // 本次页面加载后是否已向后端确认过令牌；刷新页面后需要重新确认
   const validated = ref(false)
+
+  setUnauthorizedHandler(() => {
+    reset()
+  })
 
   const isLoggedIn = computed(() => Boolean(token.value && user.value))
   const role = computed(() => user.value?.role || '')

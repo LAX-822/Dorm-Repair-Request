@@ -21,6 +21,7 @@ import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -51,7 +52,14 @@ public class RepairAttachmentService {
                                    @Value("${app.upload.directory}") String storageDirectory) {
         this.attachmentMapper = attachmentMapper;
         this.repairService = repairService;
-        this.storageDirectory = Path.of(storageDirectory).toAbsolutePath().normalize();
+        this.storageDirectory = resolveStorageDirectory(storageDirectory);
+    }
+
+    private static Path resolveStorageDirectory(String configured) {
+        if ("../.local/uploads".equals(configured) && Files.exists(Path.of("backend", "pom.xml"))) {
+            return Path.of(".local", "uploads").toAbsolutePath().normalize();
+        }
+        return Path.of(configured).toAbsolutePath().normalize();
     }
 
     @Transactional
@@ -69,6 +77,7 @@ public class RepairAttachmentService {
         if (file.getSize() > MAX_UPLOAD_BYTES) {
             throw new BusinessException(400, "单张图片不能超过 5 MB");
         }
+        repairService.lockOrder(orderId);
         if (attachmentMapper.countByOrder(orderId) >= MAX_ATTACHMENTS_PER_ORDER) {
             throw new BusinessException(400, "每张工单最多上传 5 张图片");
         }
@@ -152,7 +161,8 @@ public class RepairAttachmentService {
                         throw new BusinessException(400, "图片尺寸无效或过大");
                     }
                     BufferedImage decoded = reader.read(0);
-                    BufferedImage resized = resize(decoded, width, height);
+                    if (decoded == null) throw invalidImage();
+                    BufferedImage resized = resize(decoded, width, height, png);
                     byte[] output = encode(resized, png);
                     if (output.length > MAX_UPLOAD_BYTES) {
                         throw new BusinessException(400, "图片压缩后仍超过 5 MB，请缩小图片后重试");
@@ -167,18 +177,20 @@ public class RepairAttachmentService {
         }
     }
 
-    private BufferedImage resize(BufferedImage source, int width, int height) {
+    private BufferedImage resize(BufferedImage source, int width, int height, boolean png) {
         double scale = Math.min(1d, (double) MAX_DIMENSION / Math.max(width, height));
         int targetWidth = Math.max(1, (int) Math.round(width * scale));
         int targetHeight = Math.max(1, (int) Math.round(height * scale));
-        if (targetWidth == width && targetHeight == height) return source;
 
-        int imageType = source.getColorModel().hasAlpha()
-                ? BufferedImage.TYPE_INT_ARGB
-                : BufferedImage.TYPE_INT_RGB;
+        boolean preserveAlpha = png && source.getColorModel().hasAlpha();
+        int imageType = preserveAlpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
         BufferedImage target = new BufferedImage(targetWidth, targetHeight, imageType);
         Graphics2D graphics = target.createGraphics();
         try {
+            if (!preserveAlpha) {
+                graphics.setColor(Color.WHITE);
+                graphics.fillRect(0, 0, targetWidth, targetHeight);
+            }
             graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             graphics.drawImage(source, 0, 0, targetWidth, targetHeight, null);

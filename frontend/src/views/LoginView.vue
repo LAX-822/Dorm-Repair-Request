@@ -177,6 +177,8 @@ function switchMode(mode) {
   form.password = ''
   registrationForm.realName = ''
   registrationForm.phone = ''
+  registrationForm.buildingName = ''
+  registrationForm.roomNo = ''
   formRef.value?.clearValidate()
 }
 
@@ -718,11 +720,6 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 10px 20px;
   padding-top: 18px;
-  }
-
-  .registration-location {
-  grid-template-columns: 1fr;
-  gap: 0;
   margin-top: auto;
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -1225,6 +1222,11 @@ onBeforeUnmount(() => {
 
   .form-hint {
     font-size: 11.5px;
+  }
+
+  .registration-location {
+    grid-template-columns: 1fr;
+    gap: 0;
   }
 }
 </style>

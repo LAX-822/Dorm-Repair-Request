@@ -24,6 +24,7 @@ public interface UserMapper {
     int insertUser(User user);
     int updateUser(User user);
     int updatePassword(@Param("id") Long id, @Param("password") String password);
+    int renameUsersBuildingName(@Param("oldName") String oldName, @Param("newName") String newName);
 
     /**
      * 数据库连通性探针，健康检查使用。

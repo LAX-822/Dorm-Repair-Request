@@ -98,8 +98,8 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <!-- 允许 Mockito 在 JDK 17+ 上自附加；否则部分沙箱/JDK 25 环境会初始化测试失败 -->
-                    <argLine>-Djdk.attach.allowAttachSelf=true</argLine>
+                    <!-- 显式挂载 byte-buddy-agent 并启用 experimental，兼容受限沙箱环境及 JDK 25+ -->
+                    <argLine>-javaagent:"${settings.localRepository}/net/bytebuddy/byte-buddy-agent/${byte-buddy.version}/byte-buddy-agent-${byte-buddy.version}.jar" -Djdk.attach.allowAttachSelf=true -Dnet.bytebuddy.experimental=true</argLine>
                 </configuration>
             </plugin>
         </plugins>

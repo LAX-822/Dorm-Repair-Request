@@ -1,5 +1,6 @@
 package com.dormrepair.config;
 
+import com.dormrepair.security.AuthRateLimitFilter;
 import com.dormrepair.security.CustomUserDetailsService;
 import com.dormrepair.security.JwtAuthenticationFilter;
 import com.dormrepair.security.RestAccessDeniedHandler;
@@ -51,6 +52,7 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   AuthRateLimitFilter authRateLimitFilter,
                                                    JwtAuthenticationFilter jwtAuthenticationFilter,
                                                    RestAuthenticationEntryPoint authenticationEntryPoint,
                                                    RestAccessDeniedHandler accessDeniedHandler) throws Exception {
@@ -71,7 +73,8 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)
                 )
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(authRateLimitFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }

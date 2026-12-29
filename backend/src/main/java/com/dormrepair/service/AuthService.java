@@ -85,6 +85,9 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest request) {
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BusinessException(401, "账号或密码错误");
+        }
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(

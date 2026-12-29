@@ -114,6 +114,35 @@ class RepairServiceTest {
     }
 
     @Test
+    void adminCanRescueProcessingOrderWhenAssignedWorkerWasDisabled() {
+        UserPrincipal admin = principal(1L, "ADMIN");
+        RepairOrder processing = order(10L, "PROCESSING");
+        processing.setOrderNo("RO-RESCUE-1");
+        RepairOrder reassigned = order(10L, "ASSIGNED");
+        User disabledWorker = new User();
+        disabledWorker.setId(4L);
+        disabledWorker.setRole("WORKER");
+        disabledWorker.setStatus(0);
+        User activeWorker = new User();
+        activeWorker.setId(5L);
+        activeWorker.setRealName("李师傅");
+        activeWorker.setRole("WORKER");
+        activeWorker.setStatus(1);
+        when(repairMapper.findById(10L)).thenReturn(processing, reassigned);
+        when(repairMapper.findAssignedWorkerId(10L)).thenReturn(4L);
+        when(userMapper.findById(4L)).thenReturn(disabledWorker);
+        when(userMapper.findById(5L)).thenReturn(activeWorker);
+        RepairAssignRequest request = new RepairAssignRequest();
+        request.setWorkerId(5L);
+
+        RepairOrder result = service.assign(10L, request, admin);
+
+        assertEquals("ASSIGNED", result.getStatus());
+        verify(repairMapper).insertAssignment(10L, 5L, 1L, null);
+        verify(repairMapper).updateStatus(10L, "ASSIGNED");
+    }
+
+    @Test
     void completedOrderCannotBeHandledAgain() {
         UserPrincipal worker = principal(2L, "WORKER");
         RepairOrder completed = order(10L, "COMPLETED");

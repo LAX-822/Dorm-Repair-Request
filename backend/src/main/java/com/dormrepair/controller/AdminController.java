@@ -10,6 +10,7 @@ import com.dormrepair.entity.User;
 import com.dormrepair.mapper.RepairMapper;
 import com.dormrepair.mapper.UserMapper;
 import com.dormrepair.security.UserPrincipal;
+import com.dormrepair.service.NotificationService;
 import com.dormrepair.service.RepairService;
 import com.dormrepair.service.AuditService;
 import jakarta.validation.Valid;
@@ -42,17 +43,20 @@ public class AdminController {
     private final RepairService repairService;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final NotificationService notificationService;
 
     public AdminController(UserMapper userMapper,
                            RepairMapper repairMapper,
                            RepairService repairService,
                            PasswordEncoder passwordEncoder,
-                           AuditService auditService) {
+                           AuditService auditService,
+                           NotificationService notificationService) {
         this.userMapper = userMapper;
         this.repairMapper = repairMapper;
         this.repairService = repairService;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
+        this.notificationService = notificationService;
     }
 
     @GetMapping("/users")
@@ -65,6 +69,9 @@ public class AdminController {
     public ApiResponse<User> createUser(@Valid @RequestBody UserCreateRequest request,
                                         @AuthenticationPrincipal UserPrincipal principal) {
         String username = request.getUsername().trim();
+        if (request.getPassword().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw new BusinessException(400, "密码 UTF-8 编码长度不能超过 72 字节");
+        }
         if (userMapper.findByUsername(username) != null) {
             throw new BusinessException(409, "账号已存在");
         }
@@ -105,6 +112,12 @@ public class AdminController {
                 && userMapper.countActiveByRole("ADMIN") <= 1) {
             throw new BusinessException(400, "不能停用最后一个管理员账号");
         }
+        if (target.getStatus() == 1 && status == 0 && "WORKER".equals(target.getRole())) {
+            long activeOrders = repairMapper.countActiveOrdersByWorker(id);
+            if (activeOrders > 0) {
+                throw new BusinessException(400, "该维修员仍有 " + activeOrders + " 条未完成工单，请先改派或处理完成后再停用");
+            }
+        }
         userMapper.updateStatus(id, status);
         auditService.record(principal, "USER_STATUS", "USER", id,
                 Map.of("status", target.getStatus()), Map.of("status", status));
@@ -126,6 +139,12 @@ public class AdminController {
                 && Integer.valueOf(1).equals(user.getStatus())
                 && userMapper.countActiveByRole("ADMIN") <= 1) {
             throw new BusinessException(400, "不能移除最后一个管理员账号");
+        }
+        if ("WORKER".equals(user.getRole()) && !"WORKER".equals(nextRole)) {
+            long activeOrders = repairMapper.countActiveOrdersByWorker(id);
+            if (activeOrders > 0) {
+                throw new BusinessException(400, "该维修员仍有 " + activeOrders + " 条未完成工单，请先改派或处理完成后再变更角色");
+            }
         }
         var oldValues = userAuditValues(user);
         user.setRealName(request.realName().trim());
@@ -152,6 +171,7 @@ public class AdminController {
             throw new BusinessException(400, "密码 UTF-8 编码长度不能超过 72 字节");
         }
         userMapper.updatePassword(id, passwordEncoder.encode(request.password()));
+        notificationService.releaseDedupeByPrefix("PASSWORD_RECOVERY:" + id + ":");
         auditService.record(principal, "USER_PASSWORD_RESET", "USER", id, null, Map.of("passwordReset", true));
         return ApiResponse.success("密码已重置", null);
     }

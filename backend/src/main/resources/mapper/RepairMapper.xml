@@ -110,7 +110,7 @@
         SELECT COUNT(*) FROM repair_order WHERE category = #{category}
     </select>
     <update id="renameOrdersCategory">
-        UPDATE repair_order SET category = #{newName} WHERE category = #{oldName}
+        UPDATE repair_order SET category = #{newName}, update_time = update_time WHERE category = #{oldName}
     </update>
     <insert id="insertCategory" parameterType="com.dormrepair.entity.RepairCategory" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO repair_category (name, description, status)
@@ -133,6 +133,14 @@
     </insert>
     <select id="findById" resultMap="RepairOrderMap">
         <include refid="RepairOrderSelect"/> WHERE o.id = #{id}
+    </select>
+    <select id="lockOrderById" resultType="java.lang.Long">
+        SELECT id FROM repair_order WHERE id = #{id} FOR UPDATE
+    </select>
+    <select id="countActiveOrdersByWorker" resultType="long">
+        SELECT COUNT(*) FROM repair_order o
+        JOIN repair_assignment a ON a.order_id = o.id
+        WHERE a.worker_id = #{workerId} AND o.status IN ('ASSIGNED', 'PROCESSING')
     </select>
     <select id="listAll" resultMap="RepairOrderMap">
         <include refid="RepairOrderSelect"/> ORDER BY o.create_time DESC
@@ -167,23 +175,25 @@
         JOIN repair_assignment a ON a.order_id = o.id
         WHERE a.worker_id = #{workerId} AND o.status = #{status}
     </select>
-    <select id="findOverdueSubmittedOrders" resultType="long">
-        SELECT id FROM repair_order WHERE status = 'SUBMITTED' AND create_time &lt;= #{cutoff}
+    <select id="findOverdueSubmittedOrders" resultType="map">
+        SELECT id AS orderId, order_no AS orderNo
+        FROM repair_order
+        WHERE status = 'SUBMITTED' AND create_time &lt;= #{cutoff}
     </select>
     <select id="findOverdueAssignedOrders" resultType="map">
-        SELECT o.id AS orderId, a.worker_id AS workerId
+        SELECT o.id AS orderId, o.order_no AS orderNo, a.worker_id AS workerId
         FROM repair_order o
         JOIN repair_assignment a ON a.order_id = o.id
         WHERE o.status = 'ASSIGNED' AND a.assigned_time &lt;= #{cutoff}
     </select>
     <select id="findOverdueProcessingOrders" resultType="map">
-        SELECT o.id AS orderId, a.worker_id AS workerId
+        SELECT o.id AS orderId, o.order_no AS orderNo, a.worker_id AS workerId
         FROM repair_order o
         JOIN repair_assignment a ON a.order_id = o.id
         WHERE o.status = 'PROCESSING' AND o.update_time &lt;= #{cutoff}
     </select>
     <update id="updateStatus">
-        UPDATE repair_order SET status = #{status} WHERE id = #{id}
+        UPDATE repair_order SET status = #{status}, update_time = CURRENT_TIMESTAMP WHERE id = #{id}
     </update>
     <insert id="insertAssignment">
         INSERT INTO repair_assignment (order_id, worker_id, assigned_by, remark)

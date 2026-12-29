@@ -151,6 +151,10 @@ public class RepairService {
         };
     }
 
+    public void lockOrder(Long orderId) {
+        repairMapper.lockOrderById(orderId);
+    }
+
     public RepairOrder detail(Long orderId, UserPrincipal principal) {
         RepairOrder order = repairMapper.findById(orderId);
         if (order == null) throw new BusinessException(404, "工单不存在");
@@ -266,10 +270,15 @@ public class RepairService {
         if (List.of("COMPLETED", "CANCELLED").contains(order.getStatus())) {
             throw new BusinessException(400, "已完成或已取消的工单不能重新分配");
         }
-        if ("PROCESSING".equals(order.getStatus())) {
-            throw new BusinessException(400, "工单正在处理中，不能改派");
-        }
         Long previousWorkerId = repairMapper.findAssignedWorkerId(orderId);
+        if ("PROCESSING".equals(order.getStatus())) {
+            User previousWorker = previousWorkerId == null ? null : userMapper.findById(previousWorkerId);
+            boolean previousWorkerUnavailable = previousWorker != null
+                    && (!"WORKER".equals(previousWorker.getRole()) || !Integer.valueOf(1).equals(previousWorker.getStatus()));
+            if (!previousWorkerUnavailable) {
+                throw new BusinessException(400, "工单正在处理中，不能改派");
+            }
+        }
         User worker = userMapper.findById(request.getWorkerId());
         if (worker == null || !"WORKER".equals(worker.getRole()) || !Integer.valueOf(1).equals(worker.getStatus())) {
             throw new BusinessException(400, "维修人员无效");

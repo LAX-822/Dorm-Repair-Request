@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { formatDateTime } from '@/utils/format'
 import {
   createAdminCategory,
   createAdminBuilding,
@@ -170,17 +171,6 @@ async function submitBuilding() {
     ElMessage.warning('请填写楼栋名称')
     return
   }
-
-  async function toggleBuildingStatus(building) {
-    const nextStatus = building.status === 1 ? 0 : 1
-    try {
-      await updateAdminBuildingStatus(building.id, nextStatus)
-      ElMessage.success(nextStatus === 1 ? '楼栋已启用' : '楼栋已停用')
-      await loadAdminData()
-    } catch (error) {
-      ElMessage.error(error?.message || '楼栋状态更新失败')
-    }
-  }
   try {
     if (editingBuilding.value) await updateAdminBuilding(editingBuilding.value.id, { ...buildingForm })
     else await createAdminBuilding({ ...buildingForm })
@@ -189,6 +179,17 @@ async function submitBuilding() {
     await loadAdminData()
   } catch (error) {
     ElMessage.error(error?.message || '楼栋保存失败')
+  }
+}
+
+async function toggleBuildingStatus(building) {
+  const nextStatus = building.status === 1 ? 0 : 1
+  try {
+    await updateAdminBuildingStatus(building.id, nextStatus)
+    ElMessage.success(nextStatus === 1 ? '楼栋已启用' : '楼栋已停用')
+    await loadAdminData()
+  } catch (error) {
+    ElMessage.error(error?.message || '楼栋状态更新失败')
   }
 }
 
@@ -205,17 +206,6 @@ async function submitRoom() {
     ElMessage.warning('请选择楼栋并填写房间号')
     return
   }
-
-  async function toggleRoomStatus(room) {
-    const nextStatus = room.status === 1 ? 0 : 1
-    try {
-      await updateAdminRoomStatus(room.id, nextStatus)
-      ElMessage.success(nextStatus === 1 ? '房间已启用' : '房间已停用')
-      await loadAdminData()
-    } catch (error) {
-      ElMessage.error(error?.message || '房间状态更新失败')
-    }
-  }
   try {
     if (editingRoom.value) await updateAdminRoom(editingRoom.value.id, { ...roomForm })
     else await createAdminRoom({ ...roomForm })
@@ -224,6 +214,17 @@ async function submitRoom() {
     await loadAdminData()
   } catch (error) {
     ElMessage.error(error?.message || '房间保存失败')
+  }
+}
+
+async function toggleRoomStatus(room) {
+  const nextStatus = room.status === 1 ? 0 : 1
+  try {
+    await updateAdminRoomStatus(room.id, nextStatus)
+    ElMessage.success(nextStatus === 1 ? '房间已启用' : '房间已停用')
+    await loadAdminData()
+  } catch (error) {
+    ElMessage.error(error?.message || '房间状态更新失败')
   }
 }
 
@@ -377,7 +378,9 @@ onMounted(loadAdminData)
 
         <el-tab-pane label="操作审计" name="audit">
           <el-table :data="auditEvents" v-loading="loading">
-            <el-table-column prop="createTime" label="时间" width="170" />
+            <el-table-column label="时间" width="175">
+              <template #default="{ row }">{{ formatDateTime(row.createTime, { seconds: true }) }}</template>
+            </el-table-column>
             <el-table-column prop="actorName" label="操作人" width="110" />
             <el-table-column prop="actorRole" label="角色" width="100" />
             <el-table-column prop="action" label="操作" width="180" />
@@ -462,7 +465,17 @@ onMounted(loadAdminData)
 
     <el-dialog v-model="roomDialog" :title="editingRoom ? '编辑房间' : '新增房间'" width="460px">
       <el-form label-position="top">
-        <el-form-item label="楼栋"><el-select v-model="roomForm.buildingId" style="width:100%"><el-option v-for="building in buildings" :key="building.id" :label="building.name" :value="building.id" /></el-select></el-form-item>
+        <el-form-item label="楼栋">
+          <el-select v-model="roomForm.buildingId" style="width:100%">
+            <el-option
+              v-for="building in buildings"
+              :key="building.id"
+              :label="building.name"
+              :value="building.id"
+              :disabled="building.status !== 1 && building.id !== roomForm.buildingId"
+            />
+          </el-select>
+        </el-form-item>
         <el-form-item label="房间号"><el-input v-model="roomForm.roomNo" maxlength="20" /></el-form-item>
         <el-form-item label="楼层"><el-input v-model="roomForm.floor" maxlength="20" /></el-form-item>
         <el-form-item label="状态"><el-radio-group v-model="roomForm.status"><el-radio :value="1">启用</el-radio><el-radio :value="0">停用</el-radio></el-radio-group></el-form-item>

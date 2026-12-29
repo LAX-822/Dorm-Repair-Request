@@ -7,6 +7,7 @@ import com.dormrepair.dto.DormRoomRequest;
 import com.dormrepair.entity.DormBuilding;
 import com.dormrepair.entity.DormRoom;
 import com.dormrepair.mapper.RepairMapper;
+import com.dormrepair.mapper.UserMapper;
 import com.dormrepair.security.UserPrincipal;
 import com.dormrepair.service.AuditService;
 import jakarta.validation.Valid;
@@ -24,10 +25,12 @@ import java.util.Map;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminDormController {
     private final RepairMapper repairMapper;
+    private final UserMapper userMapper;
     private final AuditService auditService;
 
-    public AdminDormController(RepairMapper repairMapper, AuditService auditService) {
+    public AdminDormController(RepairMapper repairMapper, UserMapper userMapper, AuditService auditService) {
         this.repairMapper = repairMapper;
+        this.userMapper = userMapper;
         this.auditService = auditService;
     }
 
@@ -56,11 +59,16 @@ public class AdminDormController {
                                                     @AuthenticationPrincipal UserPrincipal principal) {
         DormBuilding old = repairMapper.findBuilding(id);
         if (old == null) throw new BusinessException(404, "楼栋不存在");
+        String oldName = old.getName();
+        String newName = request.name().trim();
         Map<String, Object> oldValues = buildingValues(old);
-        old.setName(request.name().trim());
+        old.setName(newName);
         old.setDescription(trimToNull(request.description()));
         old.setStatus(normalizeStatus(request.status(), old.getStatus()));
         repairMapper.updateBuilding(old);
+        if (!oldName.equals(newName)) {
+            userMapper.renameUsersBuildingName(oldName, newName);
+        }
         auditService.record(principal, "BUILDING_UPDATE", "BUILDING", id, oldValues, buildingValues(old));
         return ApiResponse.success("楼栋资料已更新", repairMapper.findBuilding(id));
     }
@@ -113,6 +121,11 @@ public class AdminDormController {
         if (room == null) throw new BusinessException(404, "房间不存在");
         DormBuilding building = repairMapper.findBuilding(request.buildingId());
         if (building == null) throw new BusinessException(400, "目标楼栋不存在");
+        int nextStatus = normalizeStatus(request.status(), room.getStatus());
+        if ((nextStatus == 1 || !room.getBuildingId().equals(request.buildingId()))
+                && !Integer.valueOf(1).equals(building.getStatus())) {
+            throw new BusinessException(400, "启用中的房间必须归属启用中的楼栋");
+        }
         boolean locationChanged = !room.getBuildingId().equals(request.buildingId())
                 || !room.getRoomNo().equals(request.roomNo().trim());
         if (locationChanged && repairMapper.countOrdersByRoom(id) > 0) {
@@ -122,7 +135,7 @@ public class AdminDormController {
         room.setBuildingId(request.buildingId());
         room.setRoomNo(request.roomNo().trim());
         room.setFloor(trimToNull(request.floor()));
-        room.setStatus(normalizeStatus(request.status(), room.getStatus()));
+        room.setStatus(nextStatus);
         repairMapper.updateRoom(room);
         auditService.record(principal, "ROOM_UPDATE", "ROOM", id, oldValues, roomValues(room));
         return ApiResponse.success("房间资料已更新", repairMapper.findRoomById(id));
@@ -137,6 +150,12 @@ public class AdminDormController {
         if (room == null) throw new BusinessException(404, "房间不存在");
         Integer oldStatus = room.getStatus();
         int status = statusFrom(payload);
+        if (status == 1) {
+            DormBuilding building = repairMapper.findBuilding(room.getBuildingId());
+            if (building == null || !Integer.valueOf(1).equals(building.getStatus())) {
+                throw new BusinessException(400, "所属楼栋已停用，请先启用楼栋");
+            }
+        }
         room.setStatus(status);
         repairMapper.updateRoom(room);
         auditService.record(principal, "ROOM_STATUS", "ROOM", id,

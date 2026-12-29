@@ -82,6 +82,10 @@
         UPDATE sys_user SET password = #{password} WHERE id = #{id}
     </update>
 
+    <update id="renameUsersBuildingName">
+        UPDATE sys_user SET building_name = #{newName} WHERE building_name = #{oldName}
+    </update>
+
     <select id="ping" resultType="java.lang.Integer">
         SELECT 1
     </select>

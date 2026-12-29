@@ -1,19 +1,25 @@
 import axios from 'axios'
 import { clearAuthStorage, getStoredToken } from '@/utils/storage'
 
+let unauthorizedHandler = null
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler
+}
+
 const http = axios.create({
   // 开发环境默认走 Vite 代理（/api -> http://127.0.0.1:8080）；跨源部署时通过 VITE_API_BASE_URL 指定完整地址
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
   timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 })
 
 http.interceptors.request.use((config) => {
   const token = getStoredToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
+  }
+  if (config.data instanceof FormData) {
+    config.headers.delete?.('Content-Type')
   }
   return config
 })
@@ -32,15 +38,26 @@ const STATUS_MESSAGES = {
 
 http.interceptors.response.use(
   (response) => response.data,
-  (error) => {
+  async (error) => {
     const status = error.response?.status
-    const data = error.response?.data
+    let data = error.response?.data
+    if (typeof Blob !== 'undefined' && data instanceof Blob && data.type?.includes('application/json')) {
+      try {
+        data = JSON.parse(await data.text())
+      } catch {
+        // 忽略非 JSON Blob 解析失败，走默认状态码文案
+      }
+    }
     const url = String(error.config?.url || '')
     const isLoginRequest = url.includes('/auth/login')
     const skipAuthRedirect = isLoginRequest || url.includes('/auth/me') || url.includes('/auth/logout')
 
     if (status === 401 && !isLoginRequest) {
-      clearAuthStorage()
+      if (typeof unauthorizedHandler === 'function') {
+        unauthorizedHandler()
+      } else {
+        clearAuthStorage()
+      }
     }
 
     // 非登录接口返回 401：会话失效，清理本地登录态并回到登录页

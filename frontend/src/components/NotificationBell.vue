@@ -8,6 +8,7 @@ import {
   getUnreadNotificationCount,
   markNotificationRead,
 } from '@/api/notifications'
+import { formatDateTime } from '@/utils/format'
 
 const router = useRouter()
 const visible = ref(false)
@@ -16,7 +17,7 @@ const notifications = ref([])
 const unreadCount = ref(0)
 let refreshTimer
 
-async function refresh() {
+async function refresh({ silent = false } = {}) {
   if (loading.value) return
   loading.value = true
   try {
@@ -27,7 +28,9 @@ async function refresh() {
     notifications.value = listResponse.data || []
     unreadCount.value = countResponse.data || 0
   } catch (error) {
-    ElMessage.error(error?.message || '通知加载失败')
+    if (!silent) {
+      ElMessage.error(error?.message || '通知加载失败')
+    }
   } finally {
     loading.value = false
   }
@@ -45,16 +48,18 @@ async function openNotification(item) {
     }
   }
   visible.value = false
-  if (item.orderId) await router.push({ name: 'repairs' })
+  if (item.orderId) {
+    await router.push({ name: 'repairs', query: { orderId: String(item.orderId) } })
+  }
 }
 
 function onVisibilityChange() {
-  if (document.visibilityState === 'visible') refresh()
+  if (document.visibilityState === 'visible') refresh({ silent: true })
 }
 
 onMounted(() => {
-  refresh()
-  refreshTimer = window.setInterval(refresh, 30_000)
+  refresh({ silent: true })
+  refreshTimer = window.setInterval(() => refresh({ silent: true }), 30_000)
   document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
@@ -65,7 +70,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <el-popover v-model:visible="visible" placement="bottom-end" :width="360" trigger="click" @show="refresh">
+  <el-popover v-model:visible="visible" placement="bottom-end" :width="360" trigger="click" @show="refresh()">
     <template #reference>
       <button type="button" class="notification-button" aria-label="打开站内通知">
         <el-badge :value="unreadCount" :max="99" :hidden="unreadCount === 0">
@@ -86,7 +91,7 @@ onBeforeUnmount(() => {
         >
           <strong>{{ item.title }}</strong>
           <span>{{ item.content }}</span>
-          <small>{{ item.createTime }}</small>
+          <small>{{ formatDateTime(item.createTime, { seconds: true }) }}</small>
         </button>
         <p v-if="!notifications.length && !loading" class="notification-empty">暂无通知</p>
       </div>

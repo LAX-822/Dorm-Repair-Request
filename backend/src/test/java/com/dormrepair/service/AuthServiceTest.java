@@ -105,4 +105,14 @@ class AuthServiceTest {
                 org.mockito.ArgumentMatchers.eq("PASSWORD_RECOVERY:12")
         );
     }
+
+    @Test
+    void loginWithPasswordExceeding72Utf8BytesReturns401InsteadOf500() {
+        String longPassword = "中".repeat(30); // 90 UTF-8 bytes, 30 chars (< 100 char DTO max)
+
+        BusinessException exception = assertThrows(BusinessException.class, () ->
+                authService.login(new com.dormrepair.dto.LoginRequest("20241001", longPassword)));
+
+        assertEquals(401, exception.getStatus());
+    }
 }

@@ -10,7 +10,6 @@ import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 import java.util.Map;
-import com.dormrepair.entity.DormBuilding;
 
 @Mapper
 public interface RepairMapper {
@@ -39,6 +38,8 @@ public interface RepairMapper {
 
     int insertOrder(RepairOrder order);
     RepairOrder findById(@Param("id") Long id);
+    Long lockOrderById(@Param("id") Long id);
+    long countActiveOrdersByWorker(@Param("workerId") Long workerId);
     List<RepairOrder> listAll();
     List<RepairOrder> listByStudent(@Param("studentId") Long studentId);
     List<RepairOrder> listByWorker(@Param("workerId") Long workerId);
@@ -66,7 +67,7 @@ public interface RepairMapper {
                          @Param("studentId") Long studentId,
                          @Param("rating") Integer rating,
                          @Param("comment") String comment);
-    List<Long> findOverdueSubmittedOrders(@Param("cutoff") java.time.LocalDateTime cutoff);
+    List<Map<String, Object>> findOverdueSubmittedOrders(@Param("cutoff") java.time.LocalDateTime cutoff);
     List<Map<String, Object>> findOverdueAssignedOrders(@Param("cutoff") java.time.LocalDateTime cutoff);
     List<Map<String, Object>> findOverdueProcessingOrders(@Param("cutoff") java.time.LocalDateTime cutoff);
 }

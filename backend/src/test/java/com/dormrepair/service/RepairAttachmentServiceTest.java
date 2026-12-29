@@ -112,6 +112,24 @@ class RepairAttachmentServiceTest {
         verify(repairService).detail(1L, student);
     }
 
+    @Test
+    void reencodesSmallJpegIntoStandardRgbAndLocksOrder() throws Exception {
+        UserPrincipal student = principal("STUDENT");
+        when(repairService.detail(eq(1L), eq(student))).thenReturn(submittedOrder());
+        when(attachmentMapper.countByOrder(1L)).thenReturn(0L);
+        ByteArrayOutputStream jpgBytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(12, 10, BufferedImage.TYPE_BYTE_GRAY), "jpg", jpgBytes);
+        MockMultipartFile image = new MockMultipartFile("file", "gray.jpg", "image/jpeg", jpgBytes.toByteArray());
+
+        var attachment = service.upload(1L, image, student);
+
+        assertEquals("image/jpeg", attachment.mediaType());
+        assertEquals(12, attachment.width());
+        assertEquals(10, attachment.height());
+        verify(repairService).lockOrder(1L);
+        verify(attachmentMapper).insert(any());
+    }
+
     private RepairOrder submittedOrder() {
         RepairOrder order = new RepairOrder();
         order.setId(1L);
