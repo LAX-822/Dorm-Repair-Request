@@ -12,4 +12,5 @@ public interface AttachmentMapper {
     List<RepairAttachment> listByOrder(@Param("orderId") Long orderId);
     RepairAttachment findById(@Param("id") Long id);
     long countByOrder(@Param("orderId") Long orderId);
+    int deleteById(@Param("id") Long id);
 }

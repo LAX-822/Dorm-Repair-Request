@@ -115,4 +115,46 @@ class AuthServiceTest {
 
         assertEquals(401, exception.getStatus());
     }
+
+    @Test
+    void changePasswordUpdatesEncodedPasswordWhenCurrentPasswordMatches() {
+        User student = new User();
+        student.setId(2L);
+        student.setUsername("20241001");
+        student.setRealName("林晓雨");
+        student.setRole("STUDENT");
+        student.setStatus(1);
+        student.setPassword(passwordEncoder.encode("123456"));
+        when(userMapper.findById(2L)).thenReturn(student);
+
+        authService.changePassword(
+                new com.dormrepair.security.UserPrincipal(student),
+                new com.dormrepair.dto.ChangePasswordRequest("123456", "newPass666")
+        );
+
+        org.mockito.ArgumentCaptor<String> encodedCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(userMapper).updatePassword(org.mockito.ArgumentMatchers.eq(2L), encodedCaptor.capture());
+        org.junit.jupiter.api.Assertions.assertTrue(passwordEncoder.matches("newPass666", encodedCaptor.getValue()));
+        verify(notificationService).releaseDedupeByPrefix("PASSWORD_RECOVERY:2:");
+    }
+
+    @Test
+    void changePasswordRejectsWrongCurrentPassword() {
+        User student = new User();
+        student.setId(2L);
+        student.setUsername("20241001");
+        student.setRole("STUDENT");
+        student.setStatus(1);
+        student.setPassword(passwordEncoder.encode("123456"));
+        when(userMapper.findById(2L)).thenReturn(student);
+
+        BusinessException exception = assertThrows(BusinessException.class, () ->
+                authService.changePassword(
+                        new com.dormrepair.security.UserPrincipal(student),
+                        new com.dormrepair.dto.ChangePasswordRequest("wrong123", "newPass666")
+                ));
+
+        assertEquals(400, exception.getStatus());
+        verify(userMapper, never()).updatePassword(any(), any());
+    }
 }

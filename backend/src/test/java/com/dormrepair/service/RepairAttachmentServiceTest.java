@@ -130,6 +130,45 @@ class RepairAttachmentServiceTest {
         verify(attachmentMapper).insert(any());
     }
 
+    @Test
+    void studentCanDeleteOwnAttachmentWhileOrderIsSubmitted() throws Exception {
+        UserPrincipal student = principal("STUDENT");
+        Path stored = storageDirectory.resolve("sample.png");
+        Files.write(stored, new byte[]{1, 2, 3});
+        RepairAttachment attachment = new RepairAttachment();
+        attachment.setId(7L);
+        attachment.setOrderId(1L);
+        attachment.setStorageKey("sample.png");
+        when(attachmentMapper.findById(7L)).thenReturn(attachment);
+        when(repairService.detail(1L, student)).thenReturn(submittedOrder());
+
+        service.delete(7L, student);
+
+        verify(repairService).lockOrder(1L);
+        verify(attachmentMapper).deleteById(7L);
+        assertFalse(Files.exists(stored));
+    }
+
+    @Test
+    void rejectsDeletingAttachmentAfterOrderAssigned() {
+        UserPrincipal student = principal("STUDENT");
+        RepairAttachment attachment = new RepairAttachment();
+        attachment.setId(7L);
+        attachment.setOrderId(1L);
+        attachment.setStorageKey("sample.png");
+        RepairOrder assigned = new RepairOrder();
+        assigned.setId(1L);
+        assigned.setStatus("ASSIGNED");
+        when(attachmentMapper.findById(7L)).thenReturn(attachment);
+        when(repairService.detail(1L, student)).thenReturn(assigned);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class, () -> service.delete(7L, student));
+
+        assertEquals(400, exception.getStatus());
+        verify(attachmentMapper, never()).deleteById(any());
+    }
+
     private RepairOrder submittedOrder() {
         RepairOrder order = new RepairOrder();
         order.setId(1L);

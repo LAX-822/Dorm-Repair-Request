@@ -1,6 +1,7 @@
 package com.dormrepair.service;
 
 import com.dormrepair.common.BusinessException;
+import com.dormrepair.dto.ChangePasswordRequest;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
 import com.dormrepair.dto.PasswordRecoveryRequest;
@@ -12,6 +13,7 @@ import com.dormrepair.security.JwtTokenProvider;
 import com.dormrepair.security.UserPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.DisabledException;
@@ -22,9 +24,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 
 /**
  * 登录认证与当前用户信息查询。
@@ -39,17 +43,29 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder;
     private final NotificationService notificationService;
+    private final AuditService auditService;
 
     public AuthService(AuthenticationManager authenticationManager,
                        UserMapper userMapper,
                        JwtTokenProvider jwtTokenProvider,
                        PasswordEncoder passwordEncoder,
                        NotificationService notificationService) {
+        this(authenticationManager, userMapper, jwtTokenProvider, passwordEncoder, notificationService, null);
+    }
+
+    @Autowired
+    public AuthService(AuthenticationManager authenticationManager,
+                       UserMapper userMapper,
+                       JwtTokenProvider jwtTokenProvider,
+                       PasswordEncoder passwordEncoder,
+                       NotificationService notificationService,
+                       AuditService auditService) {
         this.authenticationManager = authenticationManager;
         this.userMapper = userMapper;
         this.jwtTokenProvider = jwtTokenProvider;
         this.passwordEncoder = passwordEncoder;
         this.notificationService = notificationService;
+        this.auditService = auditService;
     }
 
     public UserInfo registerStudent(StudentRegistrationRequest request) {
@@ -131,6 +147,33 @@ public class AuthService {
                     "学生 " + user.getUsername() + "（" + user.getRealName() + "）申请找回密码，请核验身份后在用户管理中重置。",
                     "PASSWORD_RECOVERY:" + user.getId()
             );
+        }
+    }
+
+    @Transactional
+    public void changePassword(UserPrincipal principal, ChangePasswordRequest request) {
+        UserPrincipal actor = principal != null ? principal : currentPrincipal();
+        if (request.currentPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BusinessException(400, "原密码不正确");
+        }
+        if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BusinessException(400, "新密码 UTF-8 编码长度不能超过 72 字节");
+        }
+        User user = userMapper.findById(actor.getId());
+        if (user == null) {
+            throw new BusinessException(401, "账号不存在或已被删除");
+        }
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new BusinessException(400, "原密码不正确");
+        }
+        if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
+            throw new BusinessException(400, "新密码不能与原密码相同");
+        }
+        userMapper.updatePassword(user.getId(), passwordEncoder.encode(request.newPassword()));
+        notificationService.releaseDedupeByPrefix("PASSWORD_RECOVERY:" + user.getId() + ":");
+        if (auditService != null) {
+            auditService.record(actor, "USER_PASSWORD_CHANGE", "USER", user.getId(), null,
+                    Map.of("passwordChanged", true));
         }
     }
 

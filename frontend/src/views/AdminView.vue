@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { formatDateTime } from '@/utils/format'
 import {
@@ -24,7 +25,15 @@ import {
   updateUserStatus,
 } from '@/api/admin'
 
-const activeTab = ref('users')
+const route = useRoute()
+const VALID_TABS = new Set(['users', 'workers', 'buildings', 'rooms', 'audit', 'categories'])
+const activeTab = ref(VALID_TABS.has(String(route.query.tab || '')) ? String(route.query.tab) : 'users')
+
+watch(() => route.query.tab, (tab) => {
+  if (tab && VALID_TABS.has(String(tab))) {
+    activeTab.value = String(tab)
+  }
+})
 const users = ref([])
 const categories = ref([])
 const stats = ref({})
@@ -94,8 +103,12 @@ async function submitUser() {
     ElMessage.warning(isEditing ? '请填写姓名' : '请填写账号、初始密码和姓名')
     return
   }
-  if (!isEditing && userForm.password.length < 6) {
-    ElMessage.warning('密码长度至少为 6 位')
+  if (!isEditing && !/^[A-Za-z0-9._@-]{3,50}$/.test(userForm.username.trim())) {
+    ElMessage.warning('账号仅支持 3 到 50 位字母、数字及 . _ @ -')
+    return
+  }
+  if (!isEditing && (userForm.password.length < 6 || userForm.password.length > 72)) {
+    ElMessage.warning('密码长度需为 6 到 72 位')
     return
   }
   try {
@@ -126,10 +139,10 @@ function openUser(user = null) {
 
 async function resetPassword(user) {
   try {
-    const { value } = await ElMessageBox.prompt('请输入新密码（8 到 72 位）', `重置 ${user.username} 的密码`, {
+    const { value } = await ElMessageBox.prompt('请输入新密码（6 到 72 位）', `重置 ${user.username} 的密码`, {
       inputType: 'password',
-      inputPattern: /^.{8,72}$/,
-      inputErrorMessage: '密码长度必须为 8 到 72 位',
+      inputPattern: /^.{6,72}$/,
+      inputErrorMessage: '密码长度必须为 6 到 72 位',
       confirmButtonText: '确认重置',
       cancelButtonText: '取消',
     })
@@ -305,8 +318,12 @@ onMounted(loadAdminData)
             </el-table-column>
             <el-table-column prop="phone" label="手机号" width="140" />
             <el-table-column prop="email" label="邮箱" min-width="180" />
-            <el-table-column label="状态" width="90">
-              <template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag></template>
+            <el-table-column label="状态" width="115">
+              <template #default="{ row }">
+                <el-tag v-if="row.status !== 1" type="info">停用</el-tag>
+                <el-tag v-else-if="row.buildingStatus === 0" type="warning">随楼栋停用</el-tag>
+                <el-tag v-else type="success">启用</el-tag>
+              </template>
             </el-table-column>
             <el-table-column label="操作" width="220" fixed="right">
               <template #default="{ row }">
@@ -323,8 +340,12 @@ onMounted(loadAdminData)
             <el-table-column prop="username" label="工号" width="140" />
             <el-table-column prop="realName" label="姓名" width="120" />
             <el-table-column prop="phone" label="手机号" width="140" />
-            <el-table-column label="状态" width="90">
-              <template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag></template>
+            <el-table-column label="状态" width="115">
+              <template #default="{ row }">
+                <el-tag v-if="row.status !== 1" type="info">停用</el-tag>
+                <el-tag v-else-if="row.buildingStatus === 0" type="warning">随楼栋停用</el-tag>
+                <el-tag v-else type="success">启用</el-tag>
+              </template>
             </el-table-column>
             <el-table-column label="操作" width="220" fixed="right">
               <template #default="{ row }">
@@ -341,8 +362,12 @@ onMounted(loadAdminData)
           <el-table :data="buildings" v-loading="loading">
             <el-table-column prop="name" label="楼栋名称" width="150" />
             <el-table-column prop="description" label="说明" min-width="220" />
-            <el-table-column label="状态" width="90">
-              <template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag></template>
+            <el-table-column label="状态" width="115">
+              <template #default="{ row }">
+                <el-tag v-if="row.status !== 1" type="info">停用</el-tag>
+                <el-tag v-else-if="row.buildingStatus === 0" type="warning">随楼栋停用</el-tag>
+                <el-tag v-else type="success">启用</el-tag>
+              </template>
             </el-table-column>
             <el-table-column label="操作" width="160">
               <template #default="{ row }">
@@ -364,8 +389,12 @@ onMounted(loadAdminData)
             <el-table-column prop="buildingName" label="楼栋" width="140" />
             <el-table-column prop="roomNo" label="房间号" width="130" />
             <el-table-column prop="floor" label="楼层" width="100" />
-            <el-table-column label="状态" width="90">
-              <template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag></template>
+            <el-table-column label="状态" width="115">
+              <template #default="{ row }">
+                <el-tag v-if="row.status !== 1" type="info">停用</el-tag>
+                <el-tag v-else-if="row.buildingStatus === 0" type="warning">随楼栋停用</el-tag>
+                <el-tag v-else type="success">启用</el-tag>
+              </template>
             </el-table-column>
             <el-table-column label="操作" width="150">
               <template #default="{ row }">
@@ -400,8 +429,12 @@ onMounted(loadAdminData)
           <el-table :data="categories" v-loading="loading">
             <el-table-column prop="name" label="分类名称" width="150" />
             <el-table-column prop="description" label="说明" min-width="240" />
-            <el-table-column label="状态" width="90">
-              <template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag></template>
+            <el-table-column label="状态" width="115">
+              <template #default="{ row }">
+                <el-tag v-if="row.status !== 1" type="info">停用</el-tag>
+                <el-tag v-else-if="row.buildingStatus === 0" type="warning">随楼栋停用</el-tag>
+                <el-tag v-else type="success">启用</el-tag>
+              </template>
             </el-table-column>
             <el-table-column label="操作" width="170">
               <template #default="{ row }">
@@ -416,13 +449,13 @@ onMounted(loadAdminData)
 
     <el-dialog v-model="userDialog" :title="editingUser ? '编辑用户' : '新增用户'" width="560px">
       <el-form label-position="top">
-        <el-form-item label="账号"><el-input v-model="userForm.username" maxlength="50" :disabled="Boolean(editingUser)" /></el-form-item>
-        <el-form-item v-if="!editingUser" label="初始密码"><el-input v-model="userForm.password" type="password" show-password maxlength="50" placeholder="6 到 50 位" /></el-form-item>
-        <el-form-item label="姓名"><el-input v-model="userForm.realName" maxlength="50" /></el-form-item>
+        <el-form-item label="账号"><el-input v-model.trim="userForm.username" maxlength="50" placeholder="3 到 50 位字母、数字及 . _ @ -" :disabled="Boolean(editingUser)" /></el-form-item>
+        <el-form-item v-if="!editingUser" label="初始密码"><el-input v-model="userForm.password" type="password" show-password maxlength="72" placeholder="6 到 72 位" /></el-form-item>
+        <el-form-item label="姓名"><el-input v-model.trim="userForm.realName" maxlength="50" /></el-form-item>
         <el-form-item label="角色"><el-select v-model="userForm.role" style="width:100%"><el-option label="管理员" value="ADMIN" /><el-option label="学生" value="STUDENT" /><el-option label="维修员" value="WORKER" /></el-select></el-form-item>
         <el-form-item label="性别"><el-select v-model="userForm.gender" style="width:100%"><el-option label="未知" :value="0" /><el-option label="男" :value="1" /><el-option label="女" :value="2" /></el-select></el-form-item>
-        <el-form-item label="手机号"><el-input v-model="userForm.phone" maxlength="20" /></el-form-item>
-        <el-form-item label="邮箱"><el-input v-model="userForm.email" maxlength="100" /></el-form-item>
+        <el-form-item label="手机号"><el-input v-model.trim="userForm.phone" maxlength="20" /></el-form-item>
+        <el-form-item label="邮箱"><el-input v-model.trim="userForm.email" maxlength="100" /></el-form-item>
         <template v-if="userForm.role === 'STUDENT'">
           <el-form-item label="宿舍楼（选填）">
             <el-select v-model="userForm.buildingName" clearable placeholder="选择楼栋" style="width:100%" @change="userForm.roomNo = ''">
@@ -437,7 +470,7 @@ onMounted(loadAdminData)
           </el-form-item>
           <el-form-item label="房间号（选填）">
             <el-select v-model="userForm.roomNo" clearable placeholder="选择房间" style="width:100%">
-              <el-option v-for="room in rooms.filter((item) => item.status === 1 && item.buildingName === userForm.buildingName)" :key="room.id" :label="room.roomNo" :value="room.roomNo" />
+              <el-option v-for="room in rooms.filter((item) => item.status === 1 && item.buildingStatus !== 0 && item.buildingName === userForm.buildingName)" :key="room.id" :label="room.roomNo" :value="room.roomNo" />
             </el-select>
           </el-form-item>
         </template>
@@ -447,7 +480,7 @@ onMounted(loadAdminData)
 
     <el-dialog v-model="categoryDialog" :title="editingCategory ? '编辑分类' : '新增分类'" width="460px">
       <el-form label-position="top">
-        <el-form-item label="分类名称"><el-input v-model="categoryForm.name" maxlength="30" show-word-limit /></el-form-item>
+        <el-form-item label="分类名称"><el-input v-model.trim="categoryForm.name" maxlength="30" show-word-limit /></el-form-item>
         <el-form-item label="说明"><el-input v-model="categoryForm.description" type="textarea" :rows="3" maxlength="200" show-word-limit /></el-form-item>
         <el-form-item label="状态"><el-radio-group v-model="categoryForm.status"><el-radio :value="1">启用</el-radio><el-radio :value="0">停用</el-radio></el-radio-group></el-form-item>
       </el-form>
@@ -456,7 +489,7 @@ onMounted(loadAdminData)
 
     <el-dialog v-model="buildingDialog" :title="editingBuilding ? '编辑楼栋' : '新增楼栋'" width="460px">
       <el-form label-position="top">
-        <el-form-item label="楼栋名称"><el-input v-model="buildingForm.name" maxlength="50" /></el-form-item>
+        <el-form-item label="楼栋名称"><el-input v-model.trim="buildingForm.name" maxlength="50" /></el-form-item>
         <el-form-item label="说明"><el-input v-model="buildingForm.description" maxlength="200" /></el-form-item>
         <el-form-item label="状态"><el-radio-group v-model="buildingForm.status"><el-radio :value="1">启用</el-radio><el-radio :value="0">停用</el-radio></el-radio-group></el-form-item>
       </el-form>
@@ -476,8 +509,8 @@ onMounted(loadAdminData)
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="房间号"><el-input v-model="roomForm.roomNo" maxlength="20" /></el-form-item>
-        <el-form-item label="楼层"><el-input v-model="roomForm.floor" maxlength="20" /></el-form-item>
+        <el-form-item label="房间号"><el-input v-model.trim="roomForm.roomNo" maxlength="20" /></el-form-item>
+        <el-form-item label="楼层"><el-input v-model.trim="roomForm.floor" maxlength="20" /></el-form-item>
         <el-form-item label="状态"><el-radio-group v-model="roomForm.status"><el-radio :value="1">启用</el-radio><el-radio :value="0">停用</el-radio></el-radio-group></el-form-item>
       </el-form>
       <template #footer><el-button @click="roomDialog=false">取消</el-button><el-button type="primary" @click="submitRoom">保存</el-button></template>

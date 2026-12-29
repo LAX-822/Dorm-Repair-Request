@@ -36,6 +36,11 @@ public class NotificationService {
         notificationMapper.markRead(id, principal.getId());
     }
 
+    @Transactional
+    public int markAllRead(UserPrincipal principal) {
+        return notificationMapper.markAllRead(principal.getId());
+    }
+
     public void notifyUser(Long userId,
                            Long orderId,
                            String type,

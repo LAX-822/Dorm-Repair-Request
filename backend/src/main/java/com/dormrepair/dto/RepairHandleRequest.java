@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 public class RepairHandleRequest {
-    @NotBlank
+    @NotBlank(message = "请选择处理状态")
     private String handleStatus;
     @Size(max = 1000, message = "维修说明不能超过 1000 个字符")
     private String handleResult;

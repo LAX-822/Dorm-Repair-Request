@@ -7,6 +7,7 @@ import { formatDateTime } from '@/utils/format'
 import {
   assignRepair,
   cancelRepair,
+  deleteRepairAttachment,
   evaluateRepair,
   getBuildings,
   getCategories,
@@ -59,6 +60,12 @@ const statusLabels = {
   CANCELLED: '已取消',
 }
 
+const urgencyLabels = {
+  LOW: '低',
+  NORMAL: '普通',
+  HIGH: '高',
+}
+
 const filteredRepairs = computed(() => repairs.value.filter((repair) => {
   const keyword = filters.keyword.trim().toLowerCase()
   const matchesKeyword = !keyword || [repair.orderNo, repair.title, repair.buildingName, repair.roomNo]
@@ -75,6 +82,16 @@ watch(() => [filters.keyword, filters.status, filters.category], () => {
 
 function statusLabel(status) {
   return statusLabels[status] || status
+}
+
+function urgencyLabel(urgency) {
+  return urgencyLabels[urgency] || urgency || '普通'
+}
+
+function urgencyTagType(urgency) {
+  if (urgency === 'HIGH') return 'danger'
+  if (urgency === 'LOW') return 'info'
+  return 'warning'
 }
 
 function defaultCategory() {
@@ -191,6 +208,10 @@ function selectRepairImages(event) {
   event.target.value = ''
 }
 
+function removeSelectedImage(index) {
+  selectedImages.value.splice(index, 1)
+}
+
 function clearAttachmentPreviews() {
   for (const item of attachmentPreviews.value) URL.revokeObjectURL(item.url)
   attachmentPreviews.value = []
@@ -224,6 +245,26 @@ async function uploadDetailImage(event) {
   }
 }
 
+async function removeDetailAttachment(attachment) {
+  if (!detailRepair.value) return
+  try {
+    await ElMessageBox.confirm(`确定删除图片“${attachment.originalName}”吗？`, '删除图片', {
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+  try {
+    await deleteRepairAttachment(attachment.id)
+    await loadAttachmentPreviews(detailRepair.value.id)
+    ElMessage.success('图片已删除')
+  } catch (error) {
+    ElMessage.error(error?.message || '图片删除失败')
+  }
+}
+
 async function applySuggestion() {
   if (!submitForm.title && !submitForm.description) {
     ElMessage.warning('请先填写报修标题或故障描述')
@@ -246,7 +287,7 @@ async function applySuggestion() {
 function openAssign(row) {
   activeRepair.value = row
   assignForm.workerId = row.workerId || null
-  assignForm.remark = ''
+  assignForm.remark = row.assignRemark || ''
   assignDialog.value = true
 }
 
@@ -403,16 +444,24 @@ onBeforeUnmount(clearAttachmentPreviews)
           </el-select>
         </el-form-item>
         <el-form-item label="报修标题" class="span-2">
-          <el-input v-model="submitForm.title" maxlength="100" />
+          <el-input v-model.trim="submitForm.title" maxlength="100" />
         </el-form-item>
         <el-form-item label="故障描述" class="span-2">
           <el-input v-model="submitForm.description" type="textarea" :rows="4" maxlength="1000" />
         </el-form-item>
         <el-form-item label="故障图片（可选，最多 5 张，每张不超过 5 MB）" class="span-2">
           <input type="file" accept="image/jpeg,image/png" multiple @change="selectRepairImages" />
-          <span v-if="selectedImages.length" class="image-selection">
-            已选择：{{ selectedImages.map((file) => file.name).join('、') }}
-          </span>
+          <div v-if="selectedImages.length" class="selected-image-list">
+            <el-tag
+              v-for="(file, index) in selectedImages"
+              :key="`${file.name}-${index}`"
+              closable
+              size="small"
+              @close="removeSelectedImage(index)"
+            >
+              {{ file.name }}
+            </el-tag>
+          </div>
         </el-form-item>
         <div class="form-actions span-2">
           <el-button @click="applySuggestion">智能分类与描述优化</el-button>
@@ -434,15 +483,23 @@ onBeforeUnmount(clearAttachmentPreviews)
       </div>
       <el-table :data="pagedRepairs" v-loading="loading" empty-text="暂无符合条件的工单">
         <el-table-column prop="orderNo" label="工单号" width="150" />
-        <el-table-column prop="title" label="标题" min-width="180" />
-        <el-table-column label="位置" width="120">
+        <el-table-column prop="title" label="标题" min-width="170" />
+        <el-table-column label="位置" width="115">
           <template #default="{ row }">{{ row.buildingName }} {{ row.roomNo }}</template>
         </el-table-column>
-        <el-table-column prop="category" label="分类" width="90" />
-        <el-table-column label="状态" width="120">
+        <el-table-column prop="category" label="分类" width="85" />
+        <el-table-column label="紧急度" width="85">
+          <template #default="{ row }">
+            <el-tag :type="urgencyTagType(row.urgency)" size="small" plain>{{ urgencyLabel(row.urgency) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="100">
           <template #default="{ row }">{{ statusLabel(row.status) }}</template>
         </el-table-column>
-        <el-table-column prop="workerName" label="维修人员" width="110" />
+        <el-table-column prop="workerName" label="维修人员" width="100" />
+        <el-table-column label="提交时间" width="155">
+          <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="220">
           <template #default="{ row }">
             <div class="row-actions">
@@ -478,7 +535,10 @@ onBeforeUnmount(clearAttachmentPreviews)
           <div><dt>学生</dt><dd>{{ detailRepair.studentName || '—' }}</dd></div>
           <div><dt>维修人员</dt><dd>{{ detailRepair.workerName || '待分配' }}</dd></div>
           <div><dt>位置</dt><dd>{{ detailRepair.buildingName }} {{ detailRepair.roomNo }}</dd></div>
-          <div><dt>分类</dt><dd>{{ detailRepair.category }}</dd></div>
+          <div><dt>分类 / 紧急程度</dt><dd>{{ detailRepair.category }} · {{ urgencyLabel(detailRepair.urgency) }}</dd></div>
+          <div><dt>提交时间</dt><dd>{{ formatDateTime(detailRepair.createTime, { seconds: true }) }}</dd></div>
+          <div><dt>派单时间</dt><dd>{{ detailRepair.assignedTime ? formatDateTime(detailRepair.assignedTime, { seconds: true }) : '—' }}</dd></div>
+          <div v-if="detailRepair.assignRemark" class="detail-wide"><dt>分配备注</dt><dd>{{ detailRepair.assignRemark }}</dd></div>
           <div class="detail-wide"><dt>标题</dt><dd>{{ detailRepair.title }}</dd></div>
           <div class="detail-wide"><dt>故障描述</dt><dd>{{ detailRepair.description }}</dd></div>
         </dl>
@@ -499,7 +559,18 @@ onBeforeUnmount(clearAttachmentPreviews)
               <a :href="attachment.url" target="_blank" rel="noopener noreferrer">
                 <img :src="attachment.url" :alt="attachment.originalName">
               </a>
-              <figcaption>{{ attachment.originalName }}</figcaption>
+              <div class="attachment-caption">
+                <figcaption :title="attachment.originalName">{{ attachment.originalName }}</figcaption>
+                <el-button
+                  v-if="(role === 'STUDENT' || role === 'ADMIN') && detailRepair.status === 'SUBMITTED'"
+                  link
+                  type="danger"
+                  size="small"
+                  @click="removeDetailAttachment(attachment)"
+                >
+                  删除
+                </el-button>
+              </div>
             </figure>
           </div>
         </section>
@@ -610,10 +681,12 @@ onBeforeUnmount(clearAttachmentPreviews)
 .upload-link { color: #147a6e; cursor: pointer; font-size: 13px; }
 .upload-link input { display: none; }
 .image-selection { display: block; margin-top: 8px; color: #718078; font-size: 12px; }
+.selected-image-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .attachment-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
 .attachment-grid figure { min-width: 0; margin: 0; }
 .attachment-grid img { display: block; width: 100%; height: 120px; object-fit: cover; border-radius: 8px; background: #f2f5f3; }
-.attachment-grid figcaption { overflow: hidden; margin-top: 5px; text-overflow: ellipsis; white-space: nowrap; color: #718078; font-size: 12px; }
+.attachment-caption { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 5px; }
+.attachment-grid figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #718078; font-size: 12px; }
 .record-item { display: grid; gap: 4px; padding: 10px 12px; margin-top: 8px; border-radius: 8px; background: #f7f9f8; }
 .record-item span { color: #718078; font-size: 12px; }
 .record-item p { margin: 2px 0 0; }

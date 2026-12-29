@@ -43,8 +43,12 @@ public class AdminDormController {
     @Transactional
     public ApiResponse<DormBuilding> createBuilding(@Valid @RequestBody DormBuildingRequest request,
                                                     @AuthenticationPrincipal UserPrincipal principal) {
+        String name = request.name().trim();
+        if (repairMapper.findBuildingByName(name) != null) {
+            throw new BusinessException(409, "楼栋名称已存在");
+        }
         DormBuilding building = new DormBuilding();
-        building.setName(request.name().trim());
+        building.setName(name);
         building.setDescription(trimToNull(request.description()));
         building.setStatus(normalizeStatus(request.status(), 1));
         repairMapper.insertBuilding(building);
@@ -61,6 +65,10 @@ public class AdminDormController {
         if (old == null) throw new BusinessException(404, "楼栋不存在");
         String oldName = old.getName();
         String newName = request.name().trim();
+        DormBuilding sameName = repairMapper.findBuildingByName(newName);
+        if (sameName != null && !sameName.getId().equals(id)) {
+            throw new BusinessException(409, "楼栋名称已存在");
+        }
         Map<String, Object> oldValues = buildingValues(old);
         old.setName(newName);
         old.setDescription(trimToNull(request.description()));
@@ -102,9 +110,13 @@ public class AdminDormController {
         if (building == null || !Integer.valueOf(1).equals(building.getStatus())) {
             throw new BusinessException(400, "请选择启用中的楼栋");
         }
+        String roomNo = request.roomNo().trim();
+        if (repairMapper.findRoomByBuildingAndNo(request.buildingId(), roomNo) != null) {
+            throw new BusinessException(409, "该楼栋下房间号已存在");
+        }
         DormRoom room = new DormRoom();
         room.setBuildingId(request.buildingId());
-        room.setRoomNo(request.roomNo().trim());
+        room.setRoomNo(roomNo);
         room.setFloor(trimToNull(request.floor()));
         room.setStatus(normalizeStatus(request.status(), 1));
         repairMapper.insertRoom(room);
@@ -126,14 +138,19 @@ public class AdminDormController {
                 && !Integer.valueOf(1).equals(building.getStatus())) {
             throw new BusinessException(400, "启用中的房间必须归属启用中的楼栋");
         }
+        String roomNo = request.roomNo().trim();
+        DormRoom sameRoom = repairMapper.findRoomByBuildingAndNo(request.buildingId(), roomNo);
+        if (sameRoom != null && !sameRoom.getId().equals(id)) {
+            throw new BusinessException(409, "该楼栋下房间号已存在");
+        }
         boolean locationChanged = !room.getBuildingId().equals(request.buildingId())
-                || !room.getRoomNo().equals(request.roomNo().trim());
+                || !room.getRoomNo().equals(roomNo);
         if (locationChanged && repairMapper.countOrdersByRoom(id) > 0) {
             throw new BusinessException(400, "该房间已有工单使用，不能修改楼栋或房间号");
         }
         Map<String, Object> oldValues = roomValues(room);
         room.setBuildingId(request.buildingId());
-        room.setRoomNo(request.roomNo().trim());
+        room.setRoomNo(roomNo);
         room.setFloor(trimToNull(request.floor()));
         room.setStatus(nextStatus);
         repairMapper.updateRoom(room);

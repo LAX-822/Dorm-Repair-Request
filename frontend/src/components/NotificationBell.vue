@@ -6,6 +6,7 @@ import { Bell } from '@element-plus/icons-vue'
 import {
   getNotifications,
   getUnreadNotificationCount,
+  markAllNotificationsRead,
   markNotificationRead,
 } from '@/api/notifications'
 import { formatDateTime } from '@/utils/format'
@@ -36,6 +37,20 @@ async function refresh({ silent = false } = {}) {
   }
 }
 
+async function markAllRead() {
+  if (!unreadCount.value) return
+  try {
+    await markAllNotificationsRead()
+    for (const item of notifications.value) {
+      item.isRead = 1
+    }
+    unreadCount.value = 0
+    ElMessage.success('全部通知已标记为已读')
+  } catch (error) {
+    ElMessage.error(error?.message || '操作失败')
+  }
+}
+
 async function openNotification(item) {
   if (Number(item.isRead) !== 1) {
     try {
@@ -50,6 +65,8 @@ async function openNotification(item) {
   visible.value = false
   if (item.orderId) {
     await router.push({ name: 'repairs', query: { orderId: String(item.orderId) } })
+  } else if (item.type === 'PASSWORD_RECOVERY') {
+    await router.push({ name: 'admin', query: { tab: 'users' } })
   }
 }
 
@@ -79,7 +96,13 @@ onBeforeUnmount(() => {
       </button>
     </template>
     <div class="notification-panel">
-      <div class="notification-heading"><strong>站内通知</strong><span>{{ unreadCount }} 条未读</span></div>
+      <div class="notification-heading">
+        <strong>站内通知</strong>
+        <div class="notification-actions">
+          <span>{{ unreadCount }} 条未读</span>
+          <el-button v-if="unreadCount > 0" link type="primary" size="small" @click="markAllRead">全部已读</el-button>
+        </div>
+      </div>
       <div v-loading="loading" class="notification-list">
         <button
           v-for="item in notifications"
@@ -105,6 +128,7 @@ onBeforeUnmount(() => {
 .notification-panel { max-height: 440px; }
 .notification-heading { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #e3eae7; }
 .notification-heading span { color: #718078; font-size: 12px; }
+.notification-actions { display: inline-flex; align-items: center; gap: 8px; }
 .notification-list { max-height: 380px; overflow: auto; }
 .notification-item { display: grid; gap: 5px; width: 100%; padding: 11px 8px; border: 0; border-bottom: 1px solid #eef2f0; text-align: left; background: #fff; cursor: pointer; }
 .notification-item.is-unread { background: #f1f8f6; }

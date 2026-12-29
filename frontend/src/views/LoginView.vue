@@ -124,8 +124,8 @@ async function handleRegister() {
     return
   }
 
-  if (form.password.length < 8 || form.password.length > 72) {
-    ElMessage.warning('注册密码长度需要为 8 到 72 位')
+  if (form.password.length < 6 || form.password.length > 72) {
+    ElMessage.warning('注册密码长度需要为 6 到 72 位')
     return
   }
 
@@ -446,7 +446,7 @@ onBeforeUnmount(() => {
               <el-input
                 v-model="form.password"
                 type="password"
-                :placeholder="registering ? '至少 8 位' : '请输入登录密码'"
+                :placeholder="registering ? '6 到 72 位' : '请输入登录密码'"
                 :autocomplete="registering ? 'new-password' : 'current-password'"
                 :prefix-icon="Lock"
                 show-password

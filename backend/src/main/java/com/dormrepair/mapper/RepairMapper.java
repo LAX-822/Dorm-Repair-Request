@@ -16,12 +16,14 @@ public interface RepairMapper {
     List<DormBuilding> listBuildings();
     List<DormBuilding> listAllBuildings();
     DormBuilding findBuilding(@Param("id") Long id);
+    DormBuilding findBuildingByName(@Param("name") String name);
     int insertBuilding(DormBuilding building);
     int updateBuilding(DormBuilding building);
     List<DormRoom> listRooms(@Param("buildingId") Long buildingId);
     List<DormRoom> listAllRooms(@Param("buildingId") Long buildingId);
     DormRoom findRoom(@Param("roomId") Long roomId);
     DormRoom findRoomById(@Param("id") Long id);
+    DormRoom findRoomByBuildingAndNo(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo);
     int insertRoom(DormRoom room);
     int updateRoom(DormRoom room);
     long countOrdersByRoom(@Param("roomId") Long roomId);

@@ -140,6 +140,31 @@ public class RepairAttachmentService {
         }
     }
 
+    @Transactional
+    public void delete(Long attachmentId, UserPrincipal principal) {
+        if (!"STUDENT".equals(principal.getRole()) && !"ADMIN".equals(principal.getRole())) {
+            throw new BusinessException(403, "没有权限删除报修图片");
+        }
+        RepairAttachment attachment = attachmentMapper.findById(attachmentId);
+        if (attachment == null) {
+            throw new BusinessException(404, "图片附件不存在");
+        }
+        RepairOrder order = repairService.detail(attachment.getOrderId(), principal);
+        if (!"SUBMITTED".equals(order.getStatus())) {
+            throw new BusinessException(400, "工单派单后不能删除报修图片");
+        }
+        repairService.lockOrder(order.getId());
+        attachmentMapper.deleteById(attachmentId);
+        Path file = storageDirectory.resolve(attachment.getStorageKey()).normalize();
+        if (file.getParent().equals(storageDirectory)) {
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException ex) {
+                log.warn("删除工单图片文件失败，附件ID={}", attachmentId, ex);
+            }
+        }
+    }
+
     private ProcessedImage process(MultipartFile file) {
         try {
             byte[] input = file.getBytes();

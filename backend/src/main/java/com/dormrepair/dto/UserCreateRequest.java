@@ -13,11 +13,11 @@ import jakarta.validation.constraints.Size;
 public class UserCreateRequest {
 
     @NotBlank(message = "账号不能为空")
-    @Size(max = 50, message = "账号长度不能超过 50 个字符")
+    @Pattern(regexp = "^[A-Za-z0-9._@-]{3,50}$", message = "账号仅支持 3 到 50 位字母、数字及 . _ @ -")
     private String username;
 
     @NotBlank(message = "密码不能为空")
-    @Size(min = 6, max = 50, message = "密码长度需为 6 到 50 位")
+    @Size(min = 6, max = 72, message = "密码长度需为 6 到 72 位")
     private String password;
 
     @NotBlank(message = "姓名不能为空")
@@ -60,7 +60,9 @@ public class UserCreateRequest {
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
     public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    public void setEmail(String email) {
+        this.email = (email == null || email.isBlank()) ? null : email.trim();
+    }
     public Integer getGender() { return gender; }
     public void setGender(Integer gender) { this.gender = gender; }
     public String getBuildingName() { return buildingName; }

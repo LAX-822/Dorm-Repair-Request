@@ -1,13 +1,16 @@
 package com.dormrepair.controller;
 
 import com.dormrepair.common.ApiResponse;
+import com.dormrepair.dto.ChangePasswordRequest;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
 import com.dormrepair.dto.PasswordRecoveryRequest;
 import com.dormrepair.dto.StudentRegistrationRequest;
 import com.dormrepair.dto.UserInfo;
+import com.dormrepair.security.UserPrincipal;
 import com.dormrepair.service.AuthService;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -52,6 +55,13 @@ public class AuthController {
     @GetMapping("/me")
     public ApiResponse<UserInfo> me() {
         return ApiResponse.success(authService.getCurrentUser());
+    }
+
+    @PostMapping("/change-password")
+    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request,
+                                            @AuthenticationPrincipal UserPrincipal principal) {
+        authService.changePassword(principal, request);
+        return ApiResponse.success("密码已修改", null);
     }
 
     /**

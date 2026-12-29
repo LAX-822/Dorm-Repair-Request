@@ -41,4 +41,8 @@
     <select id="countByOrder" resultType="long">
         SELECT COUNT(*) FROM repair_attachment WHERE order_id = #{orderId}
     </select>
+
+    <delete id="deleteById">
+        DELETE FROM repair_attachment WHERE id = #{id}
+    </delete>
 </mapper>

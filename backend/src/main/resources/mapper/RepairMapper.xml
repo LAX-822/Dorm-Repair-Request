@@ -19,13 +19,16 @@
         <result column="room_no" property="roomNo"/>
         <result column="worker_id" property="workerId"/>
         <result column="worker_name" property="workerName"/>
+        <result column="assign_remark" property="assignRemark"/>
+        <result column="assigned_time" property="assignedTime"/>
     </resultMap>
 
     <sql id="RepairOrderSelect">
         SELECT o.id, o.order_no, o.student_id, o.building_id, o.room_id, o.title, o.description,
                o.category, o.urgency, o.status, o.create_time, o.update_time,
                s.real_name AS student_name, b.name AS building_name, r.room_no,
-               a.worker_id, w.real_name AS worker_name
+               a.worker_id, w.real_name AS worker_name,
+               a.remark AS assign_remark, a.assigned_time
         FROM repair_order o
         JOIN sys_user s ON s.id = o.student_id
         JOIN dorm_building b ON b.id = o.building_id
@@ -42,6 +45,9 @@
     </select>
     <select id="findBuilding" resultType="com.dormrepair.entity.DormBuilding">
         SELECT id, name, description, status FROM dorm_building WHERE id = #{id}
+    </select>
+    <select id="findBuildingByName" resultType="com.dormrepair.entity.DormBuilding">
+        SELECT id, name, description, status FROM dorm_building WHERE name = #{name} LIMIT 1
     </select>
     <insert id="insertBuilding" parameterType="com.dormrepair.entity.DormBuilding" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO dorm_building (name, description, status)
@@ -62,22 +68,28 @@
     </select>
     <select id="listAllRooms" resultType="com.dormrepair.entity.DormRoom">
         SELECT r.id, r.building_id AS buildingId, r.room_no AS roomNo, r.floor, r.status,
-               b.name AS buildingName
+               b.name AS buildingName, b.status AS buildingStatus
         FROM dorm_room r JOIN dorm_building b ON b.id = r.building_id
         <where><if test="buildingId != null">r.building_id = #{buildingId}</if></where>
         ORDER BY b.id, r.room_no
     </select>
     <select id="findRoom" resultType="com.dormrepair.entity.DormRoom">
         SELECT r.id, r.building_id AS buildingId, r.room_no AS roomNo, r.floor, r.status,
-               b.name AS buildingName
+               b.name AS buildingName, b.status AS buildingStatus
         FROM dorm_room r JOIN dorm_building b ON b.id = r.building_id AND b.status = 1
         WHERE r.id = #{roomId} AND r.status = 1
     </select>
     <select id="findRoomById" resultType="com.dormrepair.entity.DormRoom">
         SELECT r.id, r.building_id AS buildingId, r.room_no AS roomNo, r.floor, r.status,
-               b.name AS buildingName
+               b.name AS buildingName, b.status AS buildingStatus
         FROM dorm_room r JOIN dorm_building b ON b.id = r.building_id
         WHERE r.id = #{id}
+    </select>
+    <select id="findRoomByBuildingAndNo" resultType="com.dormrepair.entity.DormRoom">
+        SELECT id, building_id AS buildingId, room_no AS roomNo, floor, status
+        FROM dorm_room
+        WHERE building_id = #{buildingId} AND room_no = #{roomNo}
+        LIMIT 1
     </select>
     <insert id="insertRoom" parameterType="com.dormrepair.entity.DormRoom" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO dorm_room (building_id, room_no, floor, status)

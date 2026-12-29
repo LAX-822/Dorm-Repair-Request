@@ -50,6 +50,10 @@ export function getAttachmentContent(id) {
   return http.get(`/attachments/${id}/content`, { responseType: 'blob' })
 }
 
+export function deleteRepairAttachment(id) {
+  return http.delete(`/attachments/${id}`)
+}
+
 export function getRepairHandling(id) {
   return http.get(`/repairs/${id}/handling`)
 }

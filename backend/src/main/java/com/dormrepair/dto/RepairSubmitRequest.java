@@ -5,15 +5,17 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public class RepairSubmitRequest {
-    @NotNull
+    @NotNull(message = "请选择宿舍楼")
     private Long buildingId;
-    @NotNull
+    @NotNull(message = "请选择房间")
     private Long roomId;
-    @NotBlank @Size(max = 100)
+    @NotBlank(message = "请输入报修标题")
+    @Size(max = 100, message = "报修标题不能超过 100 个字符")
     private String title;
-    @NotBlank @Size(max = 1000)
+    @NotBlank(message = "请输入故障描述")
+    @Size(max = 1000, message = "故障描述不能超过 1000 个字符")
     private String description;
-    @NotBlank
+    @NotBlank(message = "请选择故障分类")
     @Size(max = 30, message = "报修分类不能超过 30 个字符")
     private String category;
     @Size(max = 20, message = "紧急程度参数无效")

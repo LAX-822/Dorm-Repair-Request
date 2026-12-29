@@ -42,4 +42,9 @@ public class NotificationController {
         notificationService.markRead(id, principal);
         return ApiResponse.success("通知已标记为已读", null);
     }
+
+    @PatchMapping("/read-all")
+    public ApiResponse<Integer> markAllRead(@AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.success("全部通知已标记为已读", notificationService.markAllRead(principal));
+    }
 }

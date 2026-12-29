@@ -20,6 +20,8 @@ public class RepairOrder {
     private String roomNo;
     private Long workerId;
     private String workerName;
+    private String assignRemark;
+    private LocalDateTime assignedTime;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -55,4 +57,8 @@ public class RepairOrder {
     public void setWorkerId(Long workerId) { this.workerId = workerId; }
     public String getWorkerName() { return workerName; }
     public void setWorkerName(String workerName) { this.workerName = workerName; }
+    public String getAssignRemark() { return assignRemark; }
+    public void setAssignRemark(String assignRemark) { this.assignRemark = assignRemark; }
+    public LocalDateTime getAssignedTime() { return assignedTime; }
+    public void setAssignedTime(LocalDateTime assignedTime) { this.assignedTime = assignedTime; }
 }

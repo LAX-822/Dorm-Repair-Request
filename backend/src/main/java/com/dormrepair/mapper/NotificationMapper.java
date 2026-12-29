@@ -20,6 +20,7 @@ public interface NotificationMapper {
                                           @Param("limit") int limit);
     long countUnread(@Param("userId") Long userId);
     int markRead(@Param("id") Long id, @Param("userId") Long userId);
+    int markAllRead(@Param("userId") Long userId);
     int existsForUser(@Param("id") Long id, @Param("userId") Long userId);
     int releaseDedupeByPrefix(@Param("prefix") String prefix);
 }
