@@ -99,39 +99,6 @@ async function handleLogin() {
       } else {
         window.localStorage.removeItem(REMEMBER_KEY)
       }
-
-      async function handleRegister() {
-        if (submitting.value) return
-        const valid = await formRef.value?.validate().catch(() => false)
-        if (!valid) return
-        if (!registrationForm.realName.trim()) {
-          ElMessage.warning('请输入真实姓名')
-          return
-        }
-        if (form.password.length < 8 || form.password.length > 72) {
-          ElMessage.warning('注册密码长度需要为 8 到 72 位')
-          return
-        }
-
-        submitting.value = true
-        try {
-          await registerStudent({
-            username: form.username.trim(),
-            password: form.password,
-            realName: registrationForm.realName.trim(),
-            phone: registrationForm.phone.trim(),
-            buildingName: registrationForm.buildingName.trim(),
-            roomNo: registrationForm.roomNo.trim(),
-          })
-          const loginData = await auth.login({ username: form.username.trim(), password: form.password })
-          ElMessage.success(`注册成功，欢迎加入 DormCare，${loginData.user.realName}`)
-          await router.replace(resolveSafeRedirect(route.query.redirect))
-        } catch (error) {
-          ElMessage.error(error.message || '注册失败，请稍后重试')
-        } finally {
-          submitting.value = false
-        }
-      }
     } catch {
       // 忽略浏览器存储异常，不影响登录流程
     }
@@ -141,6 +108,39 @@ async function handleLogin() {
   } catch (error) {
     ElMessage.error(error.message || '登录失败，请稍后重试')
     checkBackend()
+  } finally {
+    submitting.value = false
+  }
+}
+
+async function handleRegister() {
+  if (submitting.value) return
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return
+  if (!registrationForm.realName.trim()) {
+    ElMessage.warning('请输入真实姓名')
+    return
+  }
+  if (form.password.length < 8 || form.password.length > 72) {
+    ElMessage.warning('注册密码长度需要为 8 到 72 位')
+    return
+  }
+
+  submitting.value = true
+  try {
+    await registerStudent({
+      username: form.username.trim(),
+      password: form.password,
+      realName: registrationForm.realName.trim(),
+      phone: registrationForm.phone.trim(),
+      buildingName: registrationForm.buildingName.trim(),
+      roomNo: registrationForm.roomNo.trim(),
+    })
+    const loginData = await auth.login({ username: form.username.trim(), password: form.password })
+    ElMessage.success(`注册成功，欢迎加入 DormCare，${loginData.user.realName}`)
+    await router.replace(resolveSafeRedirect(route.query.redirect))
+  } catch (error) {
+    ElMessage.error(error.message || '注册失败，请稍后重试')
   } finally {
     submitting.value = false
   }
