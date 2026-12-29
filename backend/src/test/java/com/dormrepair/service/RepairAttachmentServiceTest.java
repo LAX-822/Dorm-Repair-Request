@@ -169,6 +169,25 @@ class RepairAttachmentServiceTest {
         verify(attachmentMapper, never()).deleteById(any());
     }
 
+    @Test
+    void workerCanUploadResolveAttachmentForProcessingOrder() throws Exception {
+        UserPrincipal worker = principal("WORKER");
+        RepairOrder processing = new RepairOrder();
+        processing.setId(1L);
+        processing.setStatus("PROCESSING");
+        when(repairService.detail(eq(1L), eq(worker))).thenReturn(processing);
+        when(attachmentMapper.countByOrderAndStage(1L, "RESOLVE")).thenReturn(0L);
+        ByteArrayOutputStream pngBytes = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB), "png", pngBytes);
+        MockMultipartFile image = new MockMultipartFile("file", "fixed.png", "image/png", pngBytes.toByteArray());
+
+        var info = service.upload(1L, image, "RESOLVE", worker);
+
+        assertEquals("RESOLVE", info.stage());
+        assertEquals("image/png", info.mediaType());
+        verify(attachmentMapper).insert(any());
+    }
+
     private RepairOrder submittedOrder() {
         RepairOrder order = new RepairOrder();
         order.setId(1L);

@@ -67,6 +67,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/password-recovery", "/api/health", "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/repairs/buildings", "/api/repairs/rooms").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions

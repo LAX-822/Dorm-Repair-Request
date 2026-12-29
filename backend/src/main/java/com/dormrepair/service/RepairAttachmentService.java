@@ -64,12 +64,32 @@ public class RepairAttachmentService {
 
     @Transactional
     public RepairAttachmentInfo upload(Long orderId, MultipartFile file, UserPrincipal principal) {
-        if (!"STUDENT".equals(principal.getRole())) {
-            throw new BusinessException(403, "只有学生可以上传报修图片");
+        return upload(orderId, file, "REPORT", principal);
+    }
+
+    @Transactional
+    public RepairAttachmentInfo upload(Long orderId, MultipartFile file, String requestedStage, UserPrincipal principal) {
+        String stage = (requestedStage == null || requestedStage.isBlank())
+                ? "REPORT"
+                : requestedStage.trim().toUpperCase(Locale.ROOT);
+        if ("REPORT".equals(stage)) {
+            if (!"STUDENT".equals(principal.getRole())) {
+                throw new BusinessException(403, "只有学生可以上传报修图片");
+            }
+        } else if ("RESOLVE".equals(stage)) {
+            if (!"WORKER".equals(principal.getRole())) {
+                throw new BusinessException(403, "只有维修人员可以上传完工图片");
+            }
+        } else {
+            throw new BusinessException(400, "图片附件类型无效");
         }
+
         RepairOrder order = repairService.detail(orderId, principal);
-        if (!"SUBMITTED".equals(order.getStatus())) {
-            throw new BusinessException(400, "工单提交后、派单前才可以添加图片");
+        if ("REPORT".equals(stage) && !"SUBMITTED".equals(order.getStatus())) {
+            throw new BusinessException(400, "工单提交后、派单前才可以添加报修图片");
+        }
+        if ("RESOLVE".equals(stage) && !List.of("ASSIGNED", "PROCESSING", "COMPLETED").contains(order.getStatus())) {
+            throw new BusinessException(400, "当前工单状态不允许上传完工图片");
         }
         if (file == null || file.isEmpty()) {
             throw new BusinessException(400, "请选择图片文件");
@@ -78,8 +98,8 @@ public class RepairAttachmentService {
             throw new BusinessException(400, "单张图片不能超过 5 MB");
         }
         repairService.lockOrder(orderId);
-        if (attachmentMapper.countByOrder(orderId) >= MAX_ATTACHMENTS_PER_ORDER) {
-            throw new BusinessException(400, "每张工单最多上传 5 张图片");
+        if (attachmentMapper.countByOrderAndStage(orderId, stage) >= MAX_ATTACHMENTS_PER_ORDER) {
+            throw new BusinessException(400, "REPORT".equals(stage) ? "每张工单最多上传 5 张报修图片" : "每张工单最多上传 5 张完工图片");
         }
 
         ProcessedImage image = process(file);
@@ -100,6 +120,7 @@ public class RepairAttachmentService {
         RepairAttachment attachment = new RepairAttachment();
         attachment.setOrderId(orderId);
         attachment.setUploaderId(principal.getId());
+        attachment.setStage(stage);
         attachment.setStorageKey(storageKey);
         attachment.setOriginalName(safeOriginalName(file.getOriginalFilename(), image.png()));
         attachment.setMediaType(image.png() ? "image/png" : "image/jpeg");
@@ -142,16 +163,27 @@ public class RepairAttachmentService {
 
     @Transactional
     public void delete(Long attachmentId, UserPrincipal principal) {
-        if (!"STUDENT".equals(principal.getRole()) && !"ADMIN".equals(principal.getRole())) {
-            throw new BusinessException(403, "没有权限删除报修图片");
+        String role = principal.getRole();
+        if (!List.of("STUDENT", "WORKER", "ADMIN").contains(role)) {
+            throw new BusinessException(403, "没有权限删除工单图片");
         }
         RepairAttachment attachment = attachmentMapper.findById(attachmentId);
         if (attachment == null) {
             throw new BusinessException(404, "图片附件不存在");
         }
+        String stage = attachment.getStage() == null ? "REPORT" : attachment.getStage();
+        if ("STUDENT".equals(role) && !"REPORT".equals(stage)) {
+            throw new BusinessException(403, "学生不能删除维修完工图片");
+        }
+        if ("WORKER".equals(role) && !"RESOLVE".equals(stage)) {
+            throw new BusinessException(403, "维修人员不能删除学生报修图片");
+        }
         RepairOrder order = repairService.detail(attachment.getOrderId(), principal);
-        if (!"SUBMITTED".equals(order.getStatus())) {
+        if ("REPORT".equals(stage) && !"SUBMITTED".equals(order.getStatus())) {
             throw new BusinessException(400, "工单派单后不能删除报修图片");
+        }
+        if ("RESOLVE".equals(stage) && !List.of("ASSIGNED", "PROCESSING").contains(order.getStatus()) && !"ADMIN".equals(role)) {
+            throw new BusinessException(400, "工单完工后不能删除完工图片");
         }
         repairService.lockOrder(order.getId());
         attachmentMapper.deleteById(attachmentId);

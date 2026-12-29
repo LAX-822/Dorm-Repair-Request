@@ -16,6 +16,14 @@ export function getWorkers() {
   return http.get('/repairs/workers')
 }
 
+export function getWorkerLoads() {
+  return http.get('/repairs/worker-loads')
+}
+
+export function checkDuplicateRepairs(roomId, category) {
+  return http.get('/repairs/duplicate-check', { params: { roomId, category } })
+}
+
 export function submitRepair(payload) {
   return http.post('/repairs', payload)
 }
@@ -40,10 +48,10 @@ export function getRepairAttachments(id) {
   return http.get(`/repairs/${id}/attachments`)
 }
 
-export function uploadRepairAttachment(id, file) {
+export function uploadRepairAttachment(id, file, stage) {
   const formData = new FormData()
   formData.append('file', file)
-  return http.post(`/repairs/${id}/attachments`, formData)
+  return http.post(`/repairs/${id}/attachments`, formData, stage ? { params: { stage } } : undefined)
 }
 
 export function getAttachmentContent(id) {
@@ -72,6 +80,14 @@ export function assignRepair(id, payload) {
 
 export function handleRepair(id, payload) {
   return http.post(`/repairs/${id}/handle`, payload)
+}
+
+export function rejectRepair(id, payload) {
+  return http.post(`/repairs/${id}/reject`, payload)
+}
+
+export function remindRepair(id) {
+  return http.post(`/repairs/${id}/remind`)
 }
 
 export function cancelRepair(id) {

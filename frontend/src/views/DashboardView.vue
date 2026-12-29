@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import {
   ArrowRight,
   CircleCheck,
   Connection,
+  Edit,
   Refresh,
   Setting,
   Tickets,
@@ -11,6 +13,7 @@ import {
   User,
 } from '@element-plus/icons-vue'
 
+import { getBuildings, getRooms } from '@/api/repairs'
 import { getHealth } from '@/api/system'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime, formatTime, formatToday, greetingFor } from '@/utils/format'
@@ -22,6 +25,18 @@ const greeting = greetingFor()
 const apiBaseLabel = import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`
 
 const checkingHealth = ref(false)
+const profileDialog = ref(false)
+const savingProfile = ref(false)
+const dormBuildings = ref([])
+const dormRooms = ref([])
+const profileForm = reactive({
+  realName: '',
+  gender: 0,
+  phone: '',
+  email: '',
+  buildingName: '',
+  roomNo: '',
+})
 const health = reactive({
   backend: null,
   database: null,
@@ -120,6 +135,75 @@ const roadmap = [
   },
 ]
 
+async function openProfileDialog() {
+  const user = auth.user || {}
+  Object.assign(profileForm, {
+    realName: user.realName || '',
+    gender: user.gender ?? 0,
+    phone: user.phone || '',
+    email: user.email || '',
+    buildingName: user.buildingName || '',
+    roomNo: user.roomNo || '',
+  })
+  profileDialog.value = true
+  if (auth.role === 'STUDENT') {
+    try {
+      const response = await getBuildings()
+      dormBuildings.value = response?.data || []
+      const matched = dormBuildings.value.find((item) => item.name === profileForm.buildingName)
+      if (matched) {
+        const roomRes = await getRooms(matched.id)
+        dormRooms.value = roomRes?.data || []
+      } else {
+        dormRooms.value = []
+      }
+    } catch {
+      dormBuildings.value = []
+      dormRooms.value = []
+    }
+  }
+}
+
+async function onProfileBuildingChange(buildingName) {
+  profileForm.roomNo = ''
+  const matched = dormBuildings.value.find((item) => item.name === buildingName)
+  if (!matched) {
+    dormRooms.value = []
+    return
+  }
+  try {
+    const response = await getRooms(matched.id)
+    dormRooms.value = response?.data || []
+  } catch {
+    dormRooms.value = []
+  }
+}
+
+async function submitProfile() {
+  if (savingProfile.value) return
+  if (!profileForm.realName.trim()) {
+    ElMessage.warning('姓名不能为空')
+    return
+  }
+  savingProfile.value = true
+  try {
+    await auth.saveProfile({
+      realName: profileForm.realName.trim(),
+      gender: profileForm.gender,
+      phone: profileForm.phone.trim(),
+      email: profileForm.email.trim(),
+      buildingName: auth.role === 'STUDENT' ? profileForm.buildingName : null,
+      roomNo: auth.role === 'STUDENT' ? profileForm.roomNo : null,
+    })
+    profileDialog.value = false
+    ElMessage.success('个人资料已更新')
+  } catch (error) {
+    ElMessage.error(error?.message || '个人资料更新失败')
+  } finally {
+    savingProfile.value = false
+  }
+}
+
 async function loadHealth() {
   if (checkingHealth.value) return
   checkingHealth.value = true
@@ -212,6 +296,9 @@ onBeforeUnmount(() => {
             <h3>账号信息</h3>
             <p>当前登录身份与基础资料</p>
           </div>
+          <el-button class="edit-profile-btn" size="small" :icon="Edit" @click="openProfileDialog">
+            编辑资料
+          </el-button>
         </header>
 
         <div class="profile-main">
@@ -316,6 +403,54 @@ onBeforeUnmount(() => {
         </article>
       </div>
     </section>
+
+    <el-dialog v-model="profileDialog" title="编辑个人资料" width="480px">
+      <el-form label-position="top">
+        <el-form-item label="真实姓名">
+          <el-input v-model.trim="profileForm.realName" maxlength="50" placeholder="请输入真实姓名" />
+        </el-form-item>
+        <el-form-item label="性别">
+          <el-select v-model="profileForm.gender" style="width: 100%">
+            <el-option label="未知" :value="0" />
+            <el-option label="男" :value="1" />
+            <el-option label="女" :value="2" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="手机号">
+          <el-input v-model.trim="profileForm.phone" maxlength="20" placeholder="用于报修联系与身份核验" />
+        </el-form-item>
+        <el-form-item label="电子邮箱">
+          <el-input v-model.trim="profileForm.email" maxlength="100" placeholder="选填，例如 name@campus.edu.cn" />
+        </el-form-item>
+        <template v-if="auth.role === 'STUDENT'">
+          <el-form-item label="所在宿舍楼（报修时将自动默认带出）">
+            <el-select
+              v-model="profileForm.buildingName"
+              clearable
+              placeholder="选择所在宿舍楼"
+              style="width: 100%"
+              @change="onProfileBuildingChange"
+            >
+              <el-option v-for="b in dormBuildings" :key="b.id" :label="b.name" :value="b.name" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="所在房间号">
+            <el-select
+              v-model="profileForm.roomNo"
+              clearable
+              placeholder="选择所在房间"
+              style="width: 100%"
+            >
+              <el-option v-for="r in dormRooms" :key="r.id" :label="r.roomNo" :value="r.roomNo" />
+            </el-select>
+          </el-form-item>
+        </template>
+      </el-form>
+      <template #footer>
+        <el-button @click="profileDialog = false">取消</el-button>
+        <el-button type="primary" :loading="savingProfile" @click="submitProfile">保存资料</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -602,6 +737,10 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 12px;
   margin-bottom: 22px;
+}
+
+.edit-profile-btn {
+  margin-left: auto;
 }
 
 .panel-icon {

@@ -123,6 +123,9 @@ CREATE TABLE IF NOT EXISTS repair_order (
     description VARCHAR(1000) NOT NULL COMMENT '故障描述',
     category    VARCHAR(30)  NOT NULL COMMENT '故障分类',
     urgency     VARCHAR(20)  NOT NULL DEFAULT 'NORMAL' COMMENT 'LOW/NORMAL/HIGH',
+    contact_phone VARCHAR(20) DEFAULT NULL COMMENT '报修联系电话',
+    expected_time_slot VARCHAR(50) DEFAULT NULL COMMENT '期望上门时段',
+    last_remind_time DATETIME DEFAULT NULL COMMENT '最近催单时间',
     status      VARCHAR(20)  NOT NULL DEFAULT 'SUBMITTED' COMMENT 'SUBMITTED/ASSIGNED/PROCESSING/COMPLETED/CANCELLED',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -139,6 +142,7 @@ CREATE TABLE IF NOT EXISTS repair_attachment (
     id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
     order_id        BIGINT       NOT NULL COMMENT '关联工单',
     uploader_id     BIGINT       NOT NULL COMMENT '上传用户',
+    stage           VARCHAR(20)  NOT NULL DEFAULT 'REPORT' COMMENT 'REPORT 报修故障图 / RESOLVE 维修完工图',
     storage_key     VARCHAR(80)  NOT NULL COMMENT '随机存储文件名',
     original_name   VARCHAR(255) NOT NULL COMMENT '原始文件名',
     media_type      VARCHAR(40)  NOT NULL COMMENT '服务端识别的 MIME 类型',
@@ -275,3 +279,52 @@ WHERE NOT EXISTS (
 
 INSERT IGNORE INTO repair_evaluation (order_id, student_id, rating, comment)
 VALUES (5, 3, 5, '维修及时，处理结果很好。');
+
+-- -------------------------------------------------------------
+-- 已有数据库幂等增量升级（补齐后续新增字段，重复执行安全）
+-- -------------------------------------------------------------
+SET @db_name = DATABASE();
+
+SET @sql_add_contact_phone = (
+    SELECT IF(COUNT(*) = 0,
+              'ALTER TABLE repair_order ADD COLUMN contact_phone VARCHAR(20) DEFAULT NULL COMMENT ''报修联系电话'' AFTER urgency',
+              'SELECT 1')
+    FROM information_schema.columns
+    WHERE table_schema = @db_name AND table_name = 'repair_order' AND column_name = 'contact_phone'
+);
+PREPARE stmt FROM @sql_add_contact_phone;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @sql_add_time_slot = (
+    SELECT IF(COUNT(*) = 0,
+              'ALTER TABLE repair_order ADD COLUMN expected_time_slot VARCHAR(50) DEFAULT NULL COMMENT ''期望上门时段'' AFTER contact_phone',
+              'SELECT 1')
+    FROM information_schema.columns
+    WHERE table_schema = @db_name AND table_name = 'repair_order' AND column_name = 'expected_time_slot'
+);
+PREPARE stmt FROM @sql_add_time_slot;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @sql_add_remind_time = (
+    SELECT IF(COUNT(*) = 0,
+              'ALTER TABLE repair_order ADD COLUMN last_remind_time DATETIME DEFAULT NULL COMMENT ''最近催单时间'' AFTER expected_time_slot',
+              'SELECT 1')
+    FROM information_schema.columns
+    WHERE table_schema = @db_name AND table_name = 'repair_order' AND column_name = 'last_remind_time'
+);
+PREPARE stmt FROM @sql_add_remind_time;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @sql_add_attachment_stage = (
+    SELECT IF(COUNT(*) = 0,
+              'ALTER TABLE repair_attachment ADD COLUMN stage VARCHAR(20) NOT NULL DEFAULT ''REPORT'' COMMENT ''REPORT 报修故障图 / RESOLVE 维修完工图'' AFTER uploader_id',
+              'SELECT 1')
+    FROM information_schema.columns
+    WHERE table_schema = @db_name AND table_name = 'repair_attachment' AND column_name = 'stage'
+);
+PREPARE stmt FROM @sql_add_attachment_stage;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;

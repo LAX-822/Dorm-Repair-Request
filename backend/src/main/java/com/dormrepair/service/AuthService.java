@@ -5,6 +5,7 @@ import com.dormrepair.dto.ChangePasswordRequest;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
 import com.dormrepair.dto.PasswordRecoveryRequest;
+import com.dormrepair.dto.ProfileUpdateRequest;
 import com.dormrepair.dto.StudentRegistrationRequest;
 import com.dormrepair.dto.UserInfo;
 import com.dormrepair.entity.User;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -175,6 +177,42 @@ public class AuthService {
             auditService.record(actor, "USER_PASSWORD_CHANGE", "USER", user.getId(), null,
                     Map.of("passwordChanged", true));
         }
+    }
+
+    @Transactional
+    public UserInfo updateProfile(UserPrincipal principal, ProfileUpdateRequest request) {
+        UserPrincipal actor = principal != null ? principal : currentPrincipal();
+        User user = userMapper.findById(actor.getId());
+        if (user == null) {
+            throw new BusinessException(401, "账号不存在或已被删除");
+        }
+        Map<String, Object> oldValues = profileAuditValues(user);
+        user.setRealName(request.realName().trim());
+        user.setPhone(blankToNull(request.phone()));
+        user.setEmail(blankToNull(request.email()));
+        user.setGender(request.gender() == null ? (user.getGender() == null ? 0 : user.getGender()) : request.gender());
+        if ("STUDENT".equals(user.getRole())) {
+            String buildingName = blankToNull(request.buildingName());
+            user.setBuildingName(buildingName);
+            user.setRoomNo(buildingName == null ? null : blankToNull(request.roomNo()));
+        }
+        userMapper.updateUser(user);
+        if (auditService != null) {
+            auditService.record(actor, "USER_PROFILE_UPDATE", "USER", user.getId(), oldValues, profileAuditValues(user));
+        }
+        User updated = userMapper.findById(user.getId());
+        return UserInfo.from(updated != null ? updated : user);
+    }
+
+    private Map<String, Object> profileAuditValues(User user) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("realName", user.getRealName());
+        values.put("phone", user.getPhone());
+        values.put("email", user.getEmail());
+        values.put("gender", user.getGender());
+        values.put("buildingName", user.getBuildingName());
+        values.put("roomNo", user.getRoomNo());
+        return values;
     }
 
     public UserInfo getCurrentUser() {

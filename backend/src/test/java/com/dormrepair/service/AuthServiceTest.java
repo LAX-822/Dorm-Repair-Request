@@ -157,4 +157,28 @@ class AuthServiceTest {
         assertEquals(400, exception.getStatus());
         verify(userMapper, never()).updatePassword(any(), any());
     }
+
+    @Test
+    void updateProfileUpdatesStudentDormAndClearsRoomWhenBuildingCleared() {
+        User student = new User();
+        student.setId(2L);
+        student.setUsername("20241001");
+        student.setRealName("林晓雨");
+        student.setRole("STUDENT");
+        student.setBuildingName("1号楼");
+        student.setRoomNo("203");
+        student.setStatus(1);
+        when(userMapper.findById(2L)).thenReturn(student);
+
+        var updated = authService.updateProfile(
+                new com.dormrepair.security.UserPrincipal(student),
+                new com.dormrepair.dto.ProfileUpdateRequest("林晓雨", "13800009999", "  lin@dorm.local ", 2, "2号楼", "508")
+        );
+
+        assertEquals("13800009999", updated.phone());
+        assertEquals("lin@dorm.local", updated.email());
+        assertEquals("2号楼", updated.buildingName());
+        assertEquals("508", updated.roomNo());
+        verify(userMapper).updateUser(student);
+    }
 }

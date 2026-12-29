@@ -5,6 +5,7 @@ import com.dormrepair.dto.ChangePasswordRequest;
 import com.dormrepair.dto.LoginRequest;
 import com.dormrepair.dto.LoginResponse;
 import com.dormrepair.dto.PasswordRecoveryRequest;
+import com.dormrepair.dto.ProfileUpdateRequest;
 import com.dormrepair.dto.StudentRegistrationRequest;
 import com.dormrepair.dto.UserInfo;
 import com.dormrepair.security.UserPrincipal;
@@ -13,6 +14,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -55,6 +57,12 @@ public class AuthController {
     @GetMapping("/me")
     public ApiResponse<UserInfo> me() {
         return ApiResponse.success(authService.getCurrentUser());
+    }
+
+    @PutMapping("/profile")
+    public ApiResponse<UserInfo> updateProfile(@Valid @RequestBody ProfileUpdateRequest request,
+                                               @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.success("个人资料已更新", authService.updateProfile(principal, request));
     }
 
     @PostMapping("/change-password")

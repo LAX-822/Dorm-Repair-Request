@@ -10,6 +10,7 @@ export const createAdminCategory = (payload) => http.post('/admin/categories', p
 export const updateAdminCategory = (id, payload) => http.put(`/admin/categories/${id}`, payload)
 export const deleteAdminCategory = (id) => http.delete(`/admin/categories/${id}`)
 export const getAdminStats = () => http.get('/admin/stats')
+export const getAdminWorkerStats = () => http.get('/admin/worker-stats')
 export const getAdminBuildings = () => http.get('/admin/buildings')
 export const createAdminBuilding = (payload) => http.post('/admin/buildings', payload)
 export const updateAdminBuilding = (id, payload) => http.put(`/admin/buildings/${id}`, payload)

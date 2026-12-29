@@ -20,6 +20,10 @@ public class RepairSubmitRequest {
     private String category;
     @Size(max = 20, message = "紧急程度参数无效")
     private String urgency = "NORMAL";
+    @Size(max = 20, message = "联系电话不能超过 20 个字符")
+    private String contactPhone;
+    @Size(max = 50, message = "期望上门时段不能超过 50 个字符")
+    private String expectedTimeSlot;
 
     public Long getBuildingId() { return buildingId; }
     public void setBuildingId(Long buildingId) { this.buildingId = buildingId; }
@@ -33,4 +37,8 @@ public class RepairSubmitRequest {
     public void setCategory(String category) { this.category = category; }
     public String getUrgency() { return urgency; }
     public void setUrgency(String urgency) { this.urgency = urgency; }
+    public String getContactPhone() { return contactPhone; }
+    public void setContactPhone(String contactPhone) { this.contactPhone = contactPhone; }
+    public String getExpectedTimeSlot() { return expectedTimeSlot; }
+    public void setExpectedTimeSlot(String expectedTimeSlot) { this.expectedTimeSlot = expectedTimeSlot; }
 }

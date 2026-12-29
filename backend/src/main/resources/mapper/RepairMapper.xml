@@ -11,6 +11,9 @@
         <result column="description" property="description"/>
         <result column="category" property="category"/>
         <result column="urgency" property="urgency"/>
+        <result column="contact_phone" property="contactPhone"/>
+        <result column="expected_time_slot" property="expectedTimeSlot"/>
+        <result column="last_remind_time" property="lastRemindTime"/>
         <result column="status" property="status"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
@@ -25,7 +28,8 @@
 
     <sql id="RepairOrderSelect">
         SELECT o.id, o.order_no, o.student_id, o.building_id, o.room_id, o.title, o.description,
-               o.category, o.urgency, o.status, o.create_time, o.update_time,
+               o.category, o.urgency, COALESCE(o.contact_phone, s.phone) AS contact_phone,
+               o.expected_time_slot, o.last_remind_time, o.status, o.create_time, o.update_time,
                s.real_name AS student_name, b.name AS building_name, r.room_no,
                a.worker_id, w.real_name AS worker_name,
                a.remark AS assign_remark, a.assigned_time
@@ -106,6 +110,27 @@
         SELECT id, username, real_name AS realName, role, status
         FROM sys_user WHERE role = 'WORKER' AND status = 1 ORDER BY id
     </select>
+    <select id="listWorkerPerformance" resultType="map">
+        SELECT u.id,
+               u.username,
+               u.real_name AS realName,
+               u.phone,
+               u.status,
+               COALESCE(SUM(CASE WHEN o.status IN ('ASSIGNED', 'PROCESSING') THEN 1 ELSE 0 END), 0) AS activeOrders,
+               COALESCE(SUM(CASE WHEN o.status = 'COMPLETED' THEN 1 ELSE 0 END), 0) AS completedOrders,
+               COALESCE(COUNT(o.id), 0) AS totalAssignedOrders,
+               COUNT(e.id) AS ratingCount,
+               ROUND(AVG(e.rating), 1) AS avgRating,
+               COALESCE(SUM(CASE WHEN e.rating &lt;= 2 THEN 1 ELSE 0 END), 0) AS lowRatingCount
+        FROM sys_user u
+        LEFT JOIN repair_assignment a ON a.worker_id = u.id
+        LEFT JOIN repair_order o ON o.id = a.order_id
+        LEFT JOIN repair_evaluation e ON e.order_id = o.id
+        WHERE u.role = 'WORKER'
+        <if test="activeOnly">AND u.status = 1</if>
+        GROUP BY u.id, u.username, u.real_name, u.phone, u.status
+        ORDER BY u.id
+    </select>
     <select id="listCategories" resultType="com.dormrepair.entity.RepairCategory">
         SELECT id, name, description, status FROM repair_category ORDER BY id
     </select>
@@ -139,9 +164,9 @@
 
     <insert id="insertOrder" parameterType="com.dormrepair.entity.RepairOrder" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO repair_order
-            (order_no, student_id, building_id, room_id, title, description, category, urgency, status)
+            (order_no, student_id, building_id, room_id, title, description, category, urgency, contact_phone, expected_time_slot, status)
         VALUES
-            (#{orderNo}, #{studentId}, #{buildingId}, #{roomId}, #{title}, #{description}, #{category}, #{urgency}, 'SUBMITTED')
+            (#{orderNo}, #{studentId}, #{buildingId}, #{roomId}, #{title}, #{description}, #{category}, #{urgency}, #{contactPhone}, #{expectedTimeSlot}, 'SUBMITTED')
     </insert>
     <select id="findById" resultMap="RepairOrderMap">
         <include refid="RepairOrderSelect"/> WHERE o.id = #{id}
@@ -164,6 +189,16 @@
         <include refid="RepairOrderSelect"/>
         WHERE a.worker_id = #{workerId}
         ORDER BY o.create_time DESC
+    </select>
+    <select id="findActiveOrdersByRoom" resultMap="RepairOrderMap">
+        <include refid="RepairOrderSelect"/>
+        WHERE o.room_id = #{roomId}
+          AND o.status IN ('SUBMITTED', 'ASSIGNED', 'PROCESSING')
+          <if test="category != null and category != ''">
+              AND o.category = #{category}
+          </if>
+        ORDER BY o.create_time DESC
+        LIMIT 5
     </select>
     <select id="countAll" resultType="long">
         SELECT COUNT(*) FROM repair_order
@@ -207,12 +242,18 @@
     <update id="updateStatus">
         UPDATE repair_order SET status = #{status}, update_time = CURRENT_TIMESTAMP WHERE id = #{id}
     </update>
+    <update id="updateLastRemindTime">
+        UPDATE repair_order SET last_remind_time = #{remindTime}, update_time = update_time WHERE id = #{id}
+    </update>
     <insert id="insertAssignment">
         INSERT INTO repair_assignment (order_id, worker_id, assigned_by, remark)
         VALUES (#{orderId}, #{workerId}, #{assignedBy}, #{remark})
         ON DUPLICATE KEY UPDATE worker_id = VALUES(worker_id), assigned_by = VALUES(assigned_by),
                                 remark = VALUES(remark), assigned_time = CURRENT_TIMESTAMP
     </insert>
+    <delete id="deleteAssignment">
+        DELETE FROM repair_assignment WHERE order_id = #{orderId}
+    </delete>
     <select id="findAssignedWorkerId" resultType="java.lang.Long">
         SELECT worker_id FROM repair_assignment WHERE order_id = #{orderId}
     </select>

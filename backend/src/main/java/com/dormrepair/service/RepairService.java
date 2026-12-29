@@ -17,6 +17,8 @@ import com.dormrepair.security.UserPrincipal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -51,6 +53,29 @@ public class RepairService {
     public List<User> listWorkers(UserPrincipal principal) {
         requireRole(principal, "ADMIN");
         return repairMapper.listWorkers();
+    }
+
+    public List<Map<String, Object>> listWorkerLoads(UserPrincipal principal) {
+        requireRole(principal, "ADMIN");
+        return repairMapper.listWorkerPerformance(true);
+    }
+
+    public List<Map<String, Object>> checkDuplicateOrders(Long roomId, String category, UserPrincipal principal) {
+        requireRole(principal, "STUDENT");
+        if (roomId == null) {
+            return List.of();
+        }
+        return repairMapper.findActiveOrdersByRoom(roomId, trimToNull(category)).stream()
+                .map(order -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("orderNo", order.getOrderNo());
+                    item.put("title", order.getTitle());
+                    item.put("category", order.getCategory());
+                    item.put("status", order.getStatus());
+                    item.put("createTime", order.getCreateTime());
+                    return item;
+                })
+                .toList();
     }
 
     public List<RepairCategory> listAllCategories() {
@@ -124,6 +149,14 @@ public class RepairService {
             throw new BusinessException(400, "请选择有效的报修分类");
         }
 
+        String contactPhone = trimToNull(request.getContactPhone());
+        if (contactPhone == null) {
+            User student = userMapper.findById(principal.getId());
+            if (student != null) {
+                contactPhone = trimToNull(student.getPhone());
+            }
+        }
+
         RepairOrder order = new RepairOrder();
         order.setOrderNo("RO" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase(Locale.ROOT));
         order.setStudentId(principal.getId());
@@ -133,6 +166,8 @@ public class RepairService {
         order.setDescription(request.getDescription().trim());
         order.setCategory(categoryName);
         order.setUrgency(normalizeUrgency(request.getUrgency()));
+        order.setContactPhone(contactPhone);
+        order.setExpectedTimeSlot(trimToNull(request.getExpectedTimeSlot()));
         repairMapper.insertOrder(order);
         RepairOrder created = repairMapper.findById(order.getId());
         auditService.record(principal, "REPAIR_SUBMIT", "REPAIR_ORDER", order.getId(), null,
@@ -259,6 +294,16 @@ public class RepairService {
         repairMapper.insertEvaluation(orderId, principal.getId(), rating, normalizedComment);
         auditService.record(principal, "REPAIR_EVALUATE", "REPAIR_ORDER", orderId, null,
                 Map.of("rating", rating, "comment", normalizedComment == null ? "" : normalizedComment));
+        Long assignedWorkerId = repairMapper.findAssignedWorkerId(orderId);
+        if (assignedWorkerId != null) {
+            notificationService.notifyUser(assignedWorkerId, orderId, "REPAIR_EVALUATED", "收到学生完工评价",
+                    "工单 " + order.getOrderNo() + " 收到 " + rating + " 星评价。", null);
+        }
+        if (rating <= 2) {
+            notificationService.notifyRole("ADMIN", orderId, "LOW_RATING_ALERT", "工单低分评价预警",
+                    "工单 " + order.getOrderNo() + " 收到 " + rating + " 星低分评价，请及时关注并回访。",
+                    "LOW_RATING:" + orderId);
+        }
         return repairMapper.findEvaluation(orderId);
     }
 
@@ -377,6 +422,79 @@ public class RepairService {
         } else {
             notificationService.notifyRole("ADMIN", orderId, "REPAIR_CANCELLED", "学生取消了工单",
                     "工单 " + order.getOrderNo() + " 已由学生取消。", null);
+        }
+        return repairMapper.findById(orderId);
+    }
+
+    /**
+     * 维修员申请改派 / 退回：仅针对已分配但尚未开始处理（ASSIGNED）的工单，退回后恢复为 SUBMITTED 等待重新派单。
+     */
+    @Transactional
+    public RepairOrder rejectAssignment(Long orderId, String reason, UserPrincipal principal) {
+        requireRole(principal, "WORKER");
+        RepairOrder order = repairMapper.findById(orderId);
+        if (order == null) throw new BusinessException(404, "工单不存在");
+        Long assignedWorkerId = repairMapper.findAssignedWorkerId(orderId);
+        if (assignedWorkerId == null || !assignedWorkerId.equals(principal.getId())) {
+            throw new BusinessException(403, "该工单未分配给当前维修人员");
+        }
+        if (!"ASSIGNED".equals(order.getStatus())) {
+            throw new BusinessException(400, "仅待开始处理的工单可以申请退回改派");
+        }
+        String normalizedReason = trimToNull(reason);
+        if (normalizedReason == null) {
+            throw new BusinessException(400, "请填写退回或申请改派的原因");
+        }
+        if (normalizedReason.length() > 500) {
+            throw new BusinessException(400, "退回原因不能超过 500 个字符");
+        }
+        repairMapper.insertHandling(orderId, principal.getId(), "RETURNED", "申请改派/退回：" + normalizedReason);
+        repairMapper.deleteAssignment(orderId);
+        repairMapper.updateStatus(orderId, "SUBMITTED");
+        auditService.record(principal, "REPAIR_RETURN", "REPAIR_ORDER", orderId,
+                assignmentAuditValues("ASSIGNED", principal.getId()),
+                Map.of("status", "SUBMITTED", "reason", normalizedReason));
+        notificationService.notifyRole("ADMIN", orderId, "REPAIR_RETURNED", "维修员申请改派",
+                "工单 " + order.getOrderNo() + " 被 " + principal.getRealName() + " 退回待派单，原因：" + normalizedReason,
+                null);
+        notificationService.notifyUser(order.getStudentId(), orderId, "REPAIR_RETURNED", "工单正在重新安排",
+                "工单 " + order.getOrderNo() + " 正在由管理员重新调配维修人员。", null);
+        return repairMapper.findById(orderId);
+    }
+
+    /**
+     * 学生一键催单：仅本人未完结工单可催办，每 6 小时最多催办一次。
+     */
+    @Transactional
+    public RepairOrder remind(Long orderId, UserPrincipal principal) {
+        requireRole(principal, "STUDENT");
+        RepairOrder order = repairMapper.findById(orderId);
+        if (order == null) throw new BusinessException(404, "工单不存在");
+        if (!principal.getId().equals(order.getStudentId())) {
+            throw new BusinessException(403, "只能催办自己的工单");
+        }
+        if (!List.of("SUBMITTED", "ASSIGNED", "PROCESSING").contains(order.getStatus())) {
+            throw new BusinessException(400, "仅未完结工单可以催办");
+        }
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        if (order.getLastRemindTime() != null && order.getLastRemindTime().plusHours(6).isAfter(now)) {
+            long remainingMinutes = Math.max(1, Duration.between(now, order.getLastRemindTime().plusHours(6)).toMinutes());
+            throw new BusinessException(429, "该工单近期已催办过，请 " + remainingMinutes + " 分钟后再试");
+        }
+        repairMapper.updateLastRemindTime(orderId, now);
+        auditService.record(principal, "REPAIR_REMIND", "REPAIR_ORDER", orderId, null,
+                Map.of("status", order.getStatus(), "remindedAt", now.toString()));
+        if ("SUBMITTED".equals(order.getStatus())) {
+            notificationService.notifyRole("ADMIN", orderId, "REPAIR_REMIND", "收到学生催办提醒",
+                    "学生催办工单 " + order.getOrderNo() + "（" + order.getTitle() + "），请尽快派单。", null);
+        } else {
+            Long workerId = repairMapper.findAssignedWorkerId(orderId);
+            if (workerId != null) {
+                notificationService.notifyUser(workerId, orderId, "REPAIR_REMIND", "收到学生催办提醒",
+                        "学生催办工单 " + order.getOrderNo() + "（" + order.getTitle() + "），请尽快跟进处理。", null);
+            }
+            notificationService.notifyRole("ADMIN", orderId, "REPAIR_REMIND", "收到学生催办提醒",
+                    "学生催办工单 " + order.getOrderNo() + "，请关注处理进度。", null);
         }
         return repairMapper.findById(orderId);
     }

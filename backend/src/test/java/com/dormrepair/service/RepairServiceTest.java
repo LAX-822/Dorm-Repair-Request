@@ -287,6 +287,108 @@ class RepairServiceTest {
         assertEquals("走廊灯 不亮。", suggestion.getDescription());
     }
 
+    @Test
+    void submitDefaultsContactPhoneFromStudentAndSavesTimeSlot() {
+        UserPrincipal student = principal(2L, "STUDENT");
+        RepairSubmitRequest request = submitRequest("水电");
+        request.setExpectedTimeSlot("工作日 18:30-21:30");
+        DormRoom room = new DormRoom();
+        room.setId(1L);
+        room.setBuildingId(1L);
+        User studentEntity = new User();
+        studentEntity.setId(2L);
+        studentEntity.setPhone("13800001001");
+        when(repairMapper.findRoom(1L)).thenReturn(room);
+        when(repairMapper.findCategoryByName("水电")).thenReturn(category(1L, "水电", 1));
+        when(userMapper.findById(2L)).thenReturn(studentEntity);
+
+        service.submit(request, student);
+
+        org.mockito.ArgumentCaptor<RepairOrder> captor = org.mockito.ArgumentCaptor.forClass(RepairOrder.class);
+        verify(repairMapper).insertOrder(captor.capture());
+        assertEquals("13800001001", captor.getValue().getContactPhone());
+        assertEquals("工作日 18:30-21:30", captor.getValue().getExpectedTimeSlot());
+    }
+
+    @Test
+    void checkDuplicateOrdersReturnsSanitizedRoomActiveOrders() {
+        UserPrincipal student = principal(2L, "STUDENT");
+        RepairOrder active = order(8L, "ASSIGNED");
+        active.setOrderNo("RO-DUP-001");
+        active.setTitle("水龙头滴水");
+        active.setCategory("水电");
+        when(repairMapper.findActiveOrdersByRoom(1L, "水电")).thenReturn(java.util.List.of(active));
+
+        var list = service.checkDuplicateOrders(1L, "水电", student);
+
+        assertEquals(1, list.size());
+        assertEquals("RO-DUP-001", list.get(0).get("orderNo"));
+        org.junit.jupiter.api.Assertions.assertFalse(list.get(0).containsKey("studentId"));
+    }
+
+    @Test
+    void lowRatingEvaluationSendsAlertToAdminsAndWorker() {
+        UserPrincipal student = principal(3L, "STUDENT");
+        RepairOrder completed = order(10L, "COMPLETED");
+        completed.setOrderNo("RO-LOW-1");
+        when(repairMapper.findById(10L)).thenReturn(completed);
+        when(repairMapper.findEvaluation(10L)).thenReturn(null, java.util.Map.of("rating", 1));
+        when(repairMapper.findAssignedWorkerId(10L)).thenReturn(4L);
+
+        service.evaluate(10L, 1, "未彻底修好", student);
+
+        verify(notificationService).notifyUser(
+                org.mockito.ArgumentMatchers.eq(4L),
+                org.mockito.ArgumentMatchers.eq(10L),
+                org.mockito.ArgumentMatchers.eq("REPAIR_EVALUATED"),
+                anyString(),
+                anyString(),
+                org.mockito.ArgumentMatchers.isNull()
+        );
+        verify(notificationService).notifyRole(
+                org.mockito.ArgumentMatchers.eq("ADMIN"),
+                org.mockito.ArgumentMatchers.eq(10L),
+                org.mockito.ArgumentMatchers.eq("LOW_RATING_ALERT"),
+                anyString(),
+                anyString(),
+                org.mockito.ArgumentMatchers.eq("LOW_RATING:10")
+        );
+    }
+
+    @Test
+    void workerCanRejectAssignedOrderBackToSubmitted() {
+        UserPrincipal worker = principal(4L, "WORKER");
+        RepairOrder assigned = order(10L, "ASSIGNED");
+        assigned.setOrderNo("RO-RET-1");
+        RepairOrder returned = order(10L, "SUBMITTED");
+        when(repairMapper.findById(10L)).thenReturn(assigned, returned);
+        when(repairMapper.findAssignedWorkerId(10L)).thenReturn(4L);
+
+        RepairOrder result = service.rejectAssignment(10L, "需网络专员处理", worker);
+
+        assertEquals("SUBMITTED", result.getStatus());
+        verify(repairMapper).insertHandling(10L, 4L, "RETURNED", "申请改派/退回：需网络专员处理");
+        verify(repairMapper).deleteAssignment(10L);
+        verify(repairMapper).updateStatus(10L, "SUBMITTED");
+    }
+
+    @Test
+    void studentRemindEnforcesSixHourCooldown() {
+        UserPrincipal student = principal(3L, "STUDENT");
+        RepairOrder active = order(10L, "ASSIGNED");
+        active.setOrderNo("RO-REM-1");
+        active.setTitle("灯不亮");
+        when(repairMapper.findById(10L)).thenReturn(active);
+        when(repairMapper.findAssignedWorkerId(10L)).thenReturn(4L);
+
+        service.remind(10L, student);
+        verify(repairMapper).updateLastRemindTime(org.mockito.ArgumentMatchers.eq(10L), any());
+
+        active.setLastRemindTime(java.time.LocalDateTime.now().minusHours(1));
+        BusinessException cooldownEx = assertThrows(BusinessException.class, () -> service.remind(10L, student));
+        assertEquals(429, cooldownEx.getStatus());
+    }
+
     private RepairOrder order(Long id, String status) {
         RepairOrder order = new RepairOrder();
         order.setId(id);

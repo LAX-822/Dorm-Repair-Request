@@ -16,6 +16,10 @@ export function getCurrentUser() {
   return http.get('/auth/me')
 }
 
+export function updateProfile(payload) {
+  return http.put('/auth/profile', payload)
+}
+
 export function changePassword(payload) {
   return http.post('/auth/change-password', payload)
 }

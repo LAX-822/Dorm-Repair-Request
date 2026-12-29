@@ -5,6 +5,7 @@
         <id column="id" property="id"/>
         <result column="order_id" property="orderId"/>
         <result column="uploader_id" property="uploaderId"/>
+        <result column="stage" property="stage"/>
         <result column="storage_key" property="storageKey"/>
         <result column="original_name" property="originalName"/>
         <result column="media_type" property="mediaType"/>
@@ -15,15 +16,15 @@
     </resultMap>
 
     <sql id="AttachmentColumns">
-        id, order_id, uploader_id, storage_key, original_name, media_type, file_size, width, height, create_time
+        id, order_id, uploader_id, stage, storage_key, original_name, media_type, file_size, width, height, create_time
     </sql>
 
     <insert id="insert" parameterType="com.dormrepair.entity.RepairAttachment"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO repair_attachment
-            (order_id, uploader_id, storage_key, original_name, media_type, file_size, width, height)
+            (order_id, uploader_id, stage, storage_key, original_name, media_type, file_size, width, height)
         VALUES
-            (#{orderId}, #{uploaderId}, #{storageKey}, #{originalName}, #{mediaType},
+            (#{orderId}, #{uploaderId}, #{stage}, #{storageKey}, #{originalName}, #{mediaType},
              #{fileSize}, #{width}, #{height})
     </insert>
 
@@ -40,6 +41,10 @@
 
     <select id="countByOrder" resultType="long">
         SELECT COUNT(*) FROM repair_attachment WHERE order_id = #{orderId}
+    </select>
+
+    <select id="countByOrderAndStage" resultType="long">
+        SELECT COUNT(*) FROM repair_attachment WHERE order_id = #{orderId} AND stage = #{stage}
     </select>
 
     <delete id="deleteById">

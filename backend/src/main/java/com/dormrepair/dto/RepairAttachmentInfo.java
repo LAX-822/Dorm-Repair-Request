@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 public record RepairAttachmentInfo(
         Long id,
         Long orderId,
+        String stage,
         String originalName,
         String mediaType,
         Long fileSize,
@@ -18,6 +19,7 @@ public record RepairAttachmentInfo(
         return new RepairAttachmentInfo(
                 attachment.getId(),
                 attachment.getOrderId(),
+                attachment.getStage() == null ? "REPORT" : attachment.getStage(),
                 attachment.getOriginalName(),
                 attachment.getMediaType(),
                 attachment.getFileSize(),

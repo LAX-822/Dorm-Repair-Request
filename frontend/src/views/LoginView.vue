@@ -6,6 +6,7 @@ import { ArrowRight, DataLine, Lock, Tools, User } from '@element-plus/icons-vue
 
 import BrandMark from '@/components/BrandMark.vue'
 import { registerStudent, requestPasswordRecovery } from '@/api/auth'
+import { getBuildings, getRooms } from '@/api/repairs'
 import { getHealth } from '@/api/system'
 import { useAuthStore } from '@/stores/auth'
 import { resolveSafeRedirect } from '@/utils/redirect'
@@ -33,6 +34,8 @@ const registrationForm = reactive({
   buildingName: '',
   roomNo: '',
 })
+const regBuildings = ref([])
+const regRooms = ref([])
 const registering = ref(false)
 const recovering = ref(false)
 const rememberMe = ref(false)
@@ -171,6 +174,30 @@ async function handlePasswordRecovery() {
   }
 }
 
+async function loadRegisterBuildings() {
+  try {
+    const response = await getBuildings()
+    regBuildings.value = response?.data || []
+  } catch {
+    regBuildings.value = []
+  }
+}
+
+async function onRegisterBuildingChange(buildingName) {
+  registrationForm.roomNo = ''
+  const matched = regBuildings.value.find((item) => item.name === buildingName)
+  if (!matched) {
+    regRooms.value = []
+    return
+  }
+  try {
+    const response = await getRooms(matched.id)
+    regRooms.value = response?.data || []
+  } catch {
+    regRooms.value = []
+  }
+}
+
 function switchMode(mode) {
   registering.value = mode === 'register'
   recovering.value = mode === 'recover'
@@ -179,7 +206,11 @@ function switchMode(mode) {
   registrationForm.phone = ''
   registrationForm.buildingName = ''
   registrationForm.roomNo = ''
+  regRooms.value = []
   formRef.value?.clearValidate()
+  if (mode === 'register') {
+    loadRegisterBuildings()
+  }
 }
 
 onMounted(() => {
@@ -463,10 +494,31 @@ onBeforeUnmount(() => {
               </el-form-item>
               <div v-if="registering" class="registration-location">
                 <el-form-item label="宿舍楼（选填）">
-                  <el-input v-model.trim="registrationForm.buildingName" placeholder="如：1号楼" />
+                  <el-select
+                    v-if="regBuildings.length"
+                    v-model="registrationForm.buildingName"
+                    clearable
+                    filterable
+                    placeholder="选择宿舍楼"
+                    style="width: 100%"
+                    @change="onRegisterBuildingChange"
+                  >
+                    <el-option v-for="b in regBuildings" :key="b.id" :label="b.name" :value="b.name" />
+                  </el-select>
+                  <el-input v-else v-model.trim="registrationForm.buildingName" placeholder="如：1号楼" />
                 </el-form-item>
                 <el-form-item label="房间号（选填）">
-                  <el-input v-model.trim="registrationForm.roomNo" placeholder="如：203" />
+                  <el-select
+                    v-if="regBuildings.length"
+                    v-model="registrationForm.roomNo"
+                    clearable
+                    filterable
+                    placeholder="选择房间"
+                    style="width: 100%"
+                  >
+                    <el-option v-for="r in regRooms" :key="r.id" :label="r.roomNo" :value="r.roomNo" />
+                  </el-select>
+                  <el-input v-else v-model.trim="registrationForm.roomNo" placeholder="如：203" />
                 </el-form-item>
               </div>
             </template>

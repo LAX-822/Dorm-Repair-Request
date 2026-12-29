@@ -7,6 +7,7 @@ import { formatDateTime } from '@/utils/format'
 import {
   assignRepair,
   cancelRepair,
+  checkDuplicateRepairs,
   deleteRepairAttachment,
   evaluateRepair,
   getBuildings,
@@ -19,8 +20,11 @@ import {
   getRepairs,
   getRepairStats,
   getRooms,
+  getWorkerLoads,
   getWorkers,
   handleRepair,
+  rejectRepair,
+  remindRepair,
   submitRepair,
   suggestRepair,
   uploadRepairAttachment,
@@ -44,7 +48,12 @@ const handlingRecords = ref([])
 const evaluation = ref(null)
 const attachmentPreviews = ref([])
 const selectedImages = ref([])
+const handleImages = ref([])
+const duplicateOrders = ref([])
 const detailImageInput = ref(null)
+const detailResolveInput = ref(null)
+const reportAttachments = computed(() => attachmentPreviews.value.filter((item) => item.stage !== 'RESOLVE'))
+const resolveAttachments = computed(() => attachmentPreviews.value.filter((item) => item.stage === 'RESOLVE'))
 const evaluationForm = reactive({ rating: 5, comment: '' })
 const loading = ref(false)
 const stats = ref({ total: 0, submitted: 0, assigned: 0, processing: 0, completed: 0, cancelled: 0 })
@@ -58,7 +67,16 @@ const statusLabels = {
   PROCESSING: '处理中',
   COMPLETED: '已完成',
   CANCELLED: '已取消',
+  RETURNED: '已退回',
 }
+
+const timeSlotOptions = [
+  '随时均可',
+  '工作日 08:30-12:00',
+  '工作日 14:00-18:00',
+  '工作日 18:30-21:30',
+  '周末全天',
+]
 
 const urgencyLabels = {
   LOW: '低',
@@ -112,6 +130,22 @@ function canCancel(row) {
   return false
 }
 
+function canRemind(row) {
+  return role.value === 'STUDENT' && ['SUBMITTED', 'ASSIGNED', 'PROCESSING'].includes(row.status)
+}
+
+function canReject(row) {
+  return role.value === 'WORKER' && row.status === 'ASSIGNED'
+}
+
+function formatWorkerOption(worker) {
+  if (worker.activeOrders === undefined) return worker.realName
+  const ratingText = worker.ratingCount > 0 && worker.avgRating != null
+    ? `★${Number(worker.avgRating).toFixed(1)}`
+    : '暂无评分'
+  return `${worker.realName}（在途 ${worker.activeOrders} 单 · 完工 ${worker.completedOrders || 0} 单 · ${ratingText}）`
+}
+
 const submitForm = reactive({
   buildingId: null,
   roomId: null,
@@ -119,9 +153,54 @@ const submitForm = reactive({
   description: '',
   category: '',
   urgency: 'NORMAL',
+  contactPhone: '',
+  expectedTimeSlot: '随时均可',
 })
 const assignForm = reactive({ workerId: null, remark: '' })
 const handleForm = reactive({ handleStatus: 'PROCESSING', handleResult: '' })
+
+async function prefillStudentDefaults() {
+  if (role.value !== 'STUDENT') return
+  const user = auth.user || {}
+  if (!submitForm.contactPhone && user.phone) {
+    submitForm.contactPhone = user.phone
+  }
+  if (!submitForm.buildingId && user.buildingName && buildings.value.length) {
+    const matchedBuilding = buildings.value.find((item) => item.name === user.buildingName)
+    if (matchedBuilding) {
+      submitForm.buildingId = matchedBuilding.id
+      try {
+        const roomResponse = await getRooms(matchedBuilding.id)
+        rooms.value = roomResponse.data || []
+        if (user.roomNo) {
+          const matchedRoom = rooms.value.find((item) => item.roomNo === user.roomNo)
+          if (matchedRoom) {
+            submitForm.roomId = matchedRoom.id
+          }
+        }
+      } catch {
+        rooms.value = []
+      }
+    }
+  }
+}
+
+async function refreshDuplicateHint() {
+  if (role.value !== 'STUDENT' || !submitForm.roomId) {
+    duplicateOrders.value = []
+    return
+  }
+  try {
+    const response = await checkDuplicateRepairs(submitForm.roomId, submitForm.category)
+    duplicateOrders.value = response.data || []
+  } catch {
+    duplicateOrders.value = []
+  }
+}
+
+watch(() => [submitForm.roomId, submitForm.category], () => {
+  refreshDuplicateHint()
+})
 
 async function loadData() {
   loading.value = true
@@ -139,12 +218,18 @@ async function loadData() {
       submitForm.category = defaultCategory()
     }
     if (role.value === 'ADMIN') {
-      const workerResponse = await getWorkers()
-      workers.value = workerResponse.data || []
+      try {
+        const loadResponse = await getWorkerLoads()
+        workers.value = loadResponse.data || []
+      } catch {
+        const workerResponse = await getWorkers()
+        workers.value = workerResponse.data || []
+      }
     }
     if (role.value === 'STUDENT') {
       const buildingResponse = await getBuildings()
       buildings.value = buildingResponse.data || []
+      await prefillStudentDefaults()
     }
   } catch (error) {
     ElMessage.error(error?.message || '工单数据加载失败')
@@ -183,8 +268,18 @@ async function submit() {
     if (uploadedImages === selectedImages.value.length) {
       ElMessage.success('报修已提交')
     }
-    Object.assign(submitForm, { buildingId: null, roomId: null, title: '', description: '', category: defaultCategory(), urgency: 'NORMAL' })
+    Object.assign(submitForm, {
+      buildingId: null,
+      roomId: null,
+      title: '',
+      description: '',
+      category: defaultCategory(),
+      urgency: 'NORMAL',
+      contactPhone: auth.user?.phone || '',
+      expectedTimeSlot: '随时均可',
+    })
     selectedImages.value = []
+    duplicateOrders.value = []
     rooms.value = []
     await loadData()
   } catch (error) {
@@ -212,6 +307,26 @@ function removeSelectedImage(index) {
   selectedImages.value.splice(index, 1)
 }
 
+function selectHandleImages(event) {
+  const chosen = Array.from(event.target.files || [])
+  if (chosen.length > 5) {
+    ElMessage.warning('最多选择 5 张完工图片')
+    handleImages.value = chosen.slice(0, 5)
+  } else {
+    handleImages.value = chosen
+  }
+  const invalid = handleImages.value.find((file) => !['image/jpeg', 'image/png'].includes(file.type) || file.size > 5 * 1024 * 1024)
+  if (invalid) {
+    ElMessage.warning('仅支持 JPEG/PNG 图片，且单张不能超过 5 MB')
+    handleImages.value = handleImages.value.filter((file) => ['image/jpeg', 'image/png'].includes(file.type) && file.size <= 5 * 1024 * 1024)
+  }
+  event.target.value = ''
+}
+
+function removeHandleImage(index) {
+  handleImages.value.splice(index, 1)
+}
+
 function clearAttachmentPreviews() {
   for (const item of attachmentPreviews.value) URL.revokeObjectURL(item.url)
   attachmentPreviews.value = []
@@ -228,7 +343,7 @@ async function loadAttachmentPreviews(orderId) {
   attachmentPreviews.value = previews
 }
 
-async function uploadDetailImage(event) {
+async function uploadDetailImage(event, stage = 'REPORT') {
   const file = event.target.files?.[0]
   event.target.value = ''
   if (!file || !detailRepair.value) return
@@ -237,9 +352,9 @@ async function uploadDetailImage(event) {
     return
   }
   try {
-    await uploadRepairAttachment(detailRepair.value.id, file)
+    await uploadRepairAttachment(detailRepair.value.id, file, stage)
     await loadAttachmentPreviews(detailRepair.value.id)
-    ElMessage.success('图片上传成功')
+    ElMessage.success(stage === 'RESOLVE' ? '完工照片上传成功' : '图片上传成功')
   } catch (error) {
     ElMessage.error(error?.message || '图片上传失败')
   }
@@ -340,6 +455,7 @@ function openHandle(row) {
   activeRepair.value = row
   handleForm.handleStatus = 'PROCESSING'
   handleForm.handleResult = ''
+  handleImages.value = []
   handleDialog.value = true
 }
 
@@ -349,12 +465,66 @@ async function confirmHandle() {
     return
   }
   try {
-    await handleRepair(activeRepair.value.id, { ...handleForm })
-    ElMessage.success('维修处理已记录')
+    const orderId = activeRepair.value.id
+    await handleRepair(orderId, { ...handleForm })
+    let uploaded = 0
+    for (const file of handleImages.value) {
+      try {
+        await uploadRepairAttachment(orderId, file, 'RESOLVE')
+        uploaded += 1
+      } catch (error) {
+        ElMessage.warning(`处理状态已保存，但照片“${file.name}”上传失败：${error?.message || '请稍后重试'}`)
+      }
+    }
+    if (uploaded === handleImages.value.length) {
+      ElMessage.success('维修处理已记录')
+    }
+    handleImages.value = []
     handleDialog.value = false
     await loadData()
   } catch (error) {
     ElMessage.error(error?.message || '维修处理保存失败')
+  }
+}
+
+async function confirmReject(row) {
+  let reason = ''
+  try {
+    const result = await ElMessageBox.prompt(
+      `请填写退回工单 ${row.orderNo} 或申请改派的原因（如工种不符、需调配专员等）：`,
+      '申请改派 / 退回工单',
+      {
+        confirmButtonText: '确认退回',
+        cancelButtonText: '取消',
+        inputPlaceholder: '请输入退回原因（必填，最多 500 字）',
+        inputValidator: (val) => {
+          const text = String(val || '').trim()
+          if (!text) return '请填写退回原因'
+          if (text.length > 500) return '退回原因不能超过 500 个字符'
+          return true
+        },
+      },
+    )
+    reason = result.value.trim()
+  } catch {
+    return
+  }
+  try {
+    await rejectRepair(row.id, { reason })
+    ElMessage.success('已退回待管理员重新派单')
+    await loadData()
+  } catch (error) {
+    ElMessage.error(error?.message || '退回工单失败')
+  }
+}
+
+async function confirmRemind(row) {
+  try {
+    await remindRepair(row.id)
+    ElMessage.success('已向相关负责人发送催办提醒')
+    await loadData()
+  } catch (error) {
+    ElMessage.warning(error?.message || '催办失败，请稍后重试')
   }
 }
 
@@ -443,6 +613,22 @@ onBeforeUnmount(clearAttachmentPreviews)
             <el-option label="高" value="HIGH" />
           </el-select>
         </el-form-item>
+        <el-form-item label="联系电话">
+          <el-input v-model.trim="submitForm.contactPhone" maxlength="20" placeholder="便于维修师傅上门前联系" />
+        </el-form-item>
+        <el-form-item label="期望上门时段">
+          <el-select v-model="submitForm.expectedTimeSlot" clearable placeholder="请选择方便上门的时段">
+            <el-option v-for="slot in timeSlotOptions" :key="slot" :label="slot" :value="slot" />
+          </el-select>
+        </el-form-item>
+        <div v-if="duplicateOrders.length" class="span-2 duplicate-alert-wrap">
+          <el-alert
+            type="warning"
+            show-icon
+            :closable="false"
+            :title="`该房间当前已有 ${duplicateOrders.length} 条进行中的${submitForm.category ? `「${submitForm.category}」` : ''}报修（如：${duplicateOrders[0].orderNo}《${duplicateOrders[0].title}》），请确认是否为同一故障，避免重复提交。`"
+          />
+        </div>
         <el-form-item label="报修标题" class="span-2">
           <el-input v-model.trim="submitForm.title" maxlength="100" />
         </el-form-item>
@@ -510,8 +696,10 @@ onBeforeUnmount(clearAttachmentPreviews)
                 </el-button>
                 <el-button v-if="canCancel(row)" size="small" type="danger" plain @click="confirmCancel(row)">取消</el-button>
               </template>
+              <el-button v-if="canRemind(row)" size="small" type="warning" plain @click="confirmRemind(row)">催单</el-button>
               <el-button v-if="role === 'STUDENT' && canCancel(row)" size="small" type="danger" plain @click="confirmCancel(row)">取消</el-button>
               <el-button v-if="role === 'WORKER'" size="small" :disabled="!canHandle(row)" @click="openHandle(row)">处理</el-button>
+              <el-button v-if="canReject(row)" size="small" type="warning" plain @click="confirmReject(row)">退回</el-button>
             </div>
           </template>
         </el-table-column>
@@ -536,6 +724,8 @@ onBeforeUnmount(clearAttachmentPreviews)
           <div><dt>维修人员</dt><dd>{{ detailRepair.workerName || '待分配' }}</dd></div>
           <div><dt>位置</dt><dd>{{ detailRepair.buildingName }} {{ detailRepair.roomNo }}</dd></div>
           <div><dt>分类 / 紧急程度</dt><dd>{{ detailRepair.category }} · {{ urgencyLabel(detailRepair.urgency) }}</dd></div>
+          <div><dt>联系电话</dt><dd>{{ detailRepair.contactPhone || '未填写' }}</dd></div>
+          <div><dt>期望上门时段</dt><dd>{{ detailRepair.expectedTimeSlot || '未指定' }}</dd></div>
           <div><dt>提交时间</dt><dd>{{ formatDateTime(detailRepair.createTime, { seconds: true }) }}</dd></div>
           <div><dt>派单时间</dt><dd>{{ detailRepair.assignedTime ? formatDateTime(detailRepair.assignedTime, { seconds: true }) : '—' }}</dd></div>
           <div v-if="detailRepair.assignRemark" class="detail-wide"><dt>分配备注</dt><dd>{{ detailRepair.assignRemark }}</dd></div>
@@ -544,18 +734,18 @@ onBeforeUnmount(clearAttachmentPreviews)
         </dl>
         <section class="detail-section">
           <div class="section-heading">
-            <h4>故障图片</h4>
+            <h4>报修故障图片</h4>
             <label
-              v-if="role === 'STUDENT' && detailRepair.status === 'SUBMITTED' && attachmentPreviews.length < 5"
+              v-if="role === 'STUDENT' && detailRepair.status === 'SUBMITTED' && reportAttachments.length < 5"
               class="upload-link"
             >
-              添加图片
-              <input ref="detailImageInput" type="file" accept="image/jpeg,image/png" @change="uploadDetailImage">
+              添加故障图
+              <input ref="detailImageInput" type="file" accept="image/jpeg,image/png" @change="(e) => uploadDetailImage(e, 'REPORT')">
             </label>
           </div>
-          <p v-if="!attachmentPreviews.length" class="empty-text">暂无图片</p>
+          <p v-if="!reportAttachments.length" class="empty-text">暂无报修故障图片</p>
           <div v-else class="attachment-grid">
-            <figure v-for="attachment in attachmentPreviews" :key="attachment.id">
+            <figure v-for="attachment in reportAttachments" :key="attachment.id">
               <a :href="attachment.url" target="_blank" rel="noopener noreferrer">
                 <img :src="attachment.url" :alt="attachment.originalName">
               </a>
@@ -563,6 +753,41 @@ onBeforeUnmount(clearAttachmentPreviews)
                 <figcaption :title="attachment.originalName">{{ attachment.originalName }}</figcaption>
                 <el-button
                   v-if="(role === 'STUDENT' || role === 'ADMIN') && detailRepair.status === 'SUBMITTED'"
+                  link
+                  type="danger"
+                  size="small"
+                  @click="removeDetailAttachment(attachment)"
+                >
+                  删除
+                </el-button>
+              </div>
+            </figure>
+          </div>
+        </section>
+        <section
+          v-if="resolveAttachments.length || (role === 'WORKER' && ['ASSIGNED', 'PROCESSING', 'COMPLETED'].includes(detailRepair.status))"
+          class="detail-section"
+        >
+          <div class="section-heading">
+            <h4>维修完工照片</h4>
+            <label
+              v-if="role === 'WORKER' && ['ASSIGNED', 'PROCESSING', 'COMPLETED'].includes(detailRepair.status) && resolveAttachments.length < 5"
+              class="upload-link"
+            >
+              补充完工图
+              <input ref="detailResolveInput" type="file" accept="image/jpeg,image/png" @change="(e) => uploadDetailImage(e, 'RESOLVE')">
+            </label>
+          </div>
+          <p v-if="!resolveAttachments.length" class="empty-text">暂无维修完工照片</p>
+          <div v-else class="attachment-grid">
+            <figure v-for="attachment in resolveAttachments" :key="attachment.id">
+              <a :href="attachment.url" target="_blank" rel="noopener noreferrer">
+                <img :src="attachment.url" :alt="attachment.originalName">
+              </a>
+              <div class="attachment-caption">
+                <figcaption :title="attachment.originalName">{{ attachment.originalName }}</figcaption>
+                <el-button
+                  v-if="(role === 'ADMIN' || (role === 'WORKER' && ['ASSIGNED', 'PROCESSING'].includes(detailRepair.status)))"
                   link
                   type="danger"
                   size="small"
@@ -609,9 +834,9 @@ onBeforeUnmount(clearAttachmentPreviews)
       </template>
     </el-dialog>
 
-    <el-dialog v-model="assignDialog" title="分配维修人员" width="420px">
+    <el-dialog v-model="assignDialog" title="分配维修人员" width="460px">
       <el-select v-model="assignForm.workerId" placeholder="请选择维修人员" style="width: 100%">
-        <el-option v-for="worker in workers" :key="worker.id" :label="worker.realName" :value="worker.id" />
+        <el-option v-for="worker in workers" :key="worker.id" :label="formatWorkerOption(worker)" :value="worker.id" />
       </el-select>
       <el-input
         v-model="assignForm.remark"
@@ -642,6 +867,21 @@ onBeforeUnmount(clearAttachmentPreviews)
         show-word-limit
         placeholder="维修说明（选择“已完成”时必填，最多 1000 字）"
       />
+      <div class="handle-upload-box">
+        <label class="handle-upload-label">现场处理 / 完工照片（可选，最多 5 张）</label>
+        <input type="file" accept="image/jpeg,image/png" multiple @change="selectHandleImages" />
+        <div v-if="handleImages.length" class="selected-image-list">
+          <el-tag
+            v-for="(file, index) in handleImages"
+            :key="`${file.name}-${index}`"
+            closable
+            size="small"
+            @close="removeHandleImage(index)"
+          >
+            {{ file.name }}
+          </el-tag>
+        </div>
+      </div>
       <p v-if="handleForm.handleStatus === 'COMPLETED'" class="handle-tip">提交后工单将标记为已完成，无法再次处理。</p>
       <template #footer>
         <el-button @click="handleDialog = false">取消</el-button>
@@ -661,6 +901,9 @@ onBeforeUnmount(clearAttachmentPreviews)
 .span-2 { grid-column: 1 / -1; }
 .form-actions { display: flex; justify-content: flex-end; }
 .dialog-input { margin-top: 14px; }
+.handle-upload-box { margin-top: 12px; display: grid; gap: 6px; }
+.handle-upload-label { font-size: 12.5px; color: #526a70; font-weight: 500; }
+.duplicate-alert-wrap { margin-bottom: 14px; }
 .handle-tip { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: #a2642a; }
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .row-actions :deep(.el-button + .el-button) { margin-left: 0; }

@@ -12,6 +12,9 @@ public class RepairOrder {
     private String description;
     private String category;
     private String urgency;
+    private String contactPhone;
+    private String expectedTimeSlot;
+    private LocalDateTime lastRemindTime;
     private String status;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
@@ -41,6 +44,12 @@ public class RepairOrder {
     public void setCategory(String category) { this.category = category; }
     public String getUrgency() { return urgency; }
     public void setUrgency(String urgency) { this.urgency = urgency; }
+    public String getContactPhone() { return contactPhone; }
+    public void setContactPhone(String contactPhone) { this.contactPhone = contactPhone; }
+    public String getExpectedTimeSlot() { return expectedTimeSlot; }
+    public void setExpectedTimeSlot(String expectedTimeSlot) { this.expectedTimeSlot = expectedTimeSlot; }
+    public LocalDateTime getLastRemindTime() { return lastRemindTime; }
+    public void setLastRemindTime(LocalDateTime lastRemindTime) { this.lastRemindTime = lastRemindTime; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public LocalDateTime getCreateTime() { return createTime; }

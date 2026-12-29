@@ -1,6 +1,11 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { getCurrentUser, login as loginRequest, logout as logoutRequest } from '@/api/auth'
+import {
+  getCurrentUser,
+  login as loginRequest,
+  logout as logoutRequest,
+  updateProfile as updateProfileRequest,
+} from '@/api/auth'
 import { setUnauthorizedHandler } from '@/api/http'
 import {
   clearAuthStorage,
@@ -46,6 +51,13 @@ export const useAuthStore = defineStore('auth', () => {
     return user.value
   }
 
+  async function saveProfile(payload) {
+    const response = await updateProfileRequest(payload)
+    user.value = response.data
+    setAuthStorage(token.value, user.value)
+    return user.value
+  }
+
   function reset() {
     token.value = ''
     user.value = null
@@ -76,6 +88,7 @@ export const useAuthStore = defineStore('auth', () => {
     avatarText,
     login,
     fetchCurrentUser,
+    saveProfile,
     logout,
     reset,
   }

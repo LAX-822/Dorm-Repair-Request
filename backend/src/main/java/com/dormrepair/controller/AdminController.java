@@ -217,6 +217,11 @@ public class AdminController {
         return ApiResponse.success(auditService.listRecent(limit));
     }
 
+    @GetMapping("/worker-stats")
+    public ApiResponse<List<Map<String, Object>>> workerStats() {
+        return ApiResponse.success(repairMapper.listWorkerPerformance(false));
+    }
+
     @GetMapping("/stats")
     public ApiResponse<Map<String, Long>> stats() {
         Map<String, Long> stats = new LinkedHashMap<>();

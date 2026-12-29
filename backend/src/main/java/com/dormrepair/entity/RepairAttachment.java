@@ -6,6 +6,7 @@ public class RepairAttachment {
     private Long id;
     private Long orderId;
     private Long uploaderId;
+    private String stage;
     private String storageKey;
     private String originalName;
     private String mediaType;
@@ -20,6 +21,8 @@ public class RepairAttachment {
     public void setOrderId(Long orderId) { this.orderId = orderId; }
     public Long getUploaderId() { return uploaderId; }
     public void setUploaderId(Long uploaderId) { this.uploaderId = uploaderId; }
+    public String getStage() { return stage; }
+    public void setStage(String stage) { this.stage = stage; }
     public String getStorageKey() { return storageKey; }
     public void setStorageKey(String storageKey) { this.storageKey = storageKey; }
     public String getOriginalName() { return originalName; }

@@ -15,6 +15,7 @@ import {
   getAdminRooms,
   getAdminStats,
   getAdminUsers,
+  getAdminWorkerStats,
   updateAdminCategory,
   updateAdminBuilding,
   updateAdminBuildingStatus,
@@ -35,6 +36,7 @@ watch(() => route.query.tab, (tab) => {
   }
 })
 const users = ref([])
+const workerStats = ref([])
 const categories = ref([])
 const stats = ref({})
 const buildings = ref([])
@@ -42,7 +44,22 @@ const rooms = ref([])
 const auditEvents = ref([])
 const selectedBuildingId = ref(null)
 const loading = ref(false)
-const workers = computed(() => users.value.filter((user) => user.role === 'WORKER'))
+const workers = computed(() => {
+  const perfMap = new Map(workerStats.value.map((item) => [Number(item.id), item]))
+  return users.value
+    .filter((user) => user.role === 'WORKER')
+    .map((user) => {
+      const perf = perfMap.get(Number(user.id)) || {}
+      return {
+        ...user,
+        activeOrders: Number(perf.activeOrders || 0),
+        completedOrders: Number(perf.completedOrders || 0),
+        ratingCount: Number(perf.ratingCount || 0),
+        avgRating: perf.avgRating == null ? null : Number(perf.avgRating),
+        lowRatingCount: Number(perf.lowRatingCount || 0),
+      }
+    })
+})
 const activeBuildings = computed(() => buildings.value.filter((building) => building.status === 1))
 const filteredRooms = computed(() => selectedBuildingId.value
   ? rooms.value.filter((room) => room.buildingId === selectedBuildingId.value)
@@ -76,13 +93,14 @@ const roleLabels = { ADMIN: '管理员', STUDENT: '学生', WORKER: '维修员' 
 async function loadAdminData() {
   loading.value = true
   try {
-    const [usersResponse, categoriesResponse, statsResponse, buildingsResponse, roomsResponse, auditResponse] = await Promise.all([
+    const [usersResponse, categoriesResponse, statsResponse, buildingsResponse, roomsResponse, auditResponse, workerStatsResponse] = await Promise.all([
       getAdminUsers(),
       getAdminCategories(),
       getAdminStats(),
       getAdminBuildings(),
       getAdminRooms(),
       getAdminAuditEvents(),
+      getAdminWorkerStats(),
     ])
     users.value = usersResponse.data || []
     categories.value = categoriesResponse.data || []
@@ -90,6 +108,7 @@ async function loadAdminData() {
     buildings.value = buildingsResponse.data || []
     rooms.value = roomsResponse.data || []
     auditEvents.value = auditResponse.data || []
+    workerStats.value = workerStatsResponse.data || []
   } catch (error) {
     ElMessage.error(error?.message || '管理员数据加载失败')
   } finally {
@@ -158,8 +177,8 @@ async function toggleStatus(row) {
   const nextStatus = row.status === 1 ? 0 : 1
   try {
     await updateUserStatus(row.id, nextStatus)
-    row.status = nextStatus
     ElMessage.success(nextStatus === 1 ? '账号已启用' : '账号已停用')
+    await loadAdminData()
   } catch (error) {
     ElMessage.error(error?.message || '状态更新失败')
   }
@@ -335,16 +354,34 @@ onMounted(loadAdminData)
           </el-table>
         </el-tab-pane>
 
-        <el-tab-pane label="维修人员" name="workers">
+        <el-tab-pane label="维修人员与绩效" name="workers">
           <el-table :data="workers" v-loading="loading">
-            <el-table-column prop="username" label="工号" width="140" />
-            <el-table-column prop="realName" label="姓名" width="120" />
-            <el-table-column prop="phone" label="手机号" width="140" />
-            <el-table-column label="状态" width="115">
+            <el-table-column prop="username" label="工号" width="120" />
+            <el-table-column prop="realName" label="姓名" width="110" />
+            <el-table-column prop="phone" label="手机号" width="135" />
+            <el-table-column label="当前在途" width="100">
               <template #default="{ row }">
-                <el-tag v-if="row.status !== 1" type="info">停用</el-tag>
-                <el-tag v-else-if="row.buildingStatus === 0" type="warning">随楼栋停用</el-tag>
-                <el-tag v-else type="success">启用</el-tag>
+                <el-tag :type="row.activeOrders > 0 ? 'warning' : 'info'" size="small">{{ row.activeOrders }} 单</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="累计完工" width="100">
+              <template #default="{ row }"><strong>{{ row.completedOrders }}</strong> 单</template>
+            </el-table-column>
+            <el-table-column label="服务评分" min-width="170">
+              <template #default="{ row }">
+                <template v-if="row.ratingCount > 0">
+                  <span class="worker-rating">★ {{ row.avgRating.toFixed(1) }}</span>
+                  <small class="worker-rating-count">（{{ row.ratingCount }} 评）</small>
+                  <el-tag v-if="row.lowRatingCount > 0" type="danger" size="small" plain style="margin-left: 6px">
+                    低分 {{ row.lowRatingCount }}
+                  </el-tag>
+                </template>
+                <span v-else class="worker-no-rating">暂无评价</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="100">
+              <template #default="{ row }">
+                <el-tag :type="row.status === 1 ? 'success' : 'info'">{{ row.status === 1 ? '启用' : '停用' }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column label="操作" width="220" fixed="right">
@@ -535,6 +572,8 @@ onMounted(loadAdminData)
 .chart-track { height: 12px; overflow: hidden; border-radius: 999px; background: #edf2ef; }
 .chart-track i { display: block; height: 100%; min-width: 0; border-radius: inherit; background: #147a6e; }
 .chart-row strong { text-align: right; }
+.worker-rating { font-weight: 700; color: #d9822b; }
+.worker-rating-count, .worker-no-rating { font-size: 12px; color: #7a8c90; }
 @media (max-width: 900px) { .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

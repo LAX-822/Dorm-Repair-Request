@@ -5,6 +5,7 @@ import com.dormrepair.dto.RepairAssignRequest;
 import com.dormrepair.dto.RepairAttachmentInfo;
 import com.dormrepair.dto.RepairEvaluationRequest;
 import com.dormrepair.dto.RepairHandleRequest;
+import com.dormrepair.dto.RepairRejectRequest;
 import com.dormrepair.dto.RepairStats;
 import com.dormrepair.dto.RepairSubmitRequest;
 import com.dormrepair.dto.RepairSuggestion;
@@ -39,13 +40,11 @@ public class RepairController {
     }
 
     @GetMapping("/buildings")
-    @PreAuthorize("hasAnyRole('STUDENT','ADMIN')")
     public ApiResponse<List<DormBuilding>> buildings() {
         return ApiResponse.success(repairService.listBuildings());
     }
 
     @GetMapping("/rooms")
-    @PreAuthorize("hasAnyRole('STUDENT','ADMIN')")
     public ApiResponse<List<DormRoom>> rooms(@RequestParam(required = false) Long buildingId) {
         return ApiResponse.success(repairService.listRooms(buildingId));
     }
@@ -62,6 +61,20 @@ public class RepairController {
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<List<User>> workers(@AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(repairService.listWorkers(principal));
+    }
+
+    @GetMapping("/worker-loads")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<List<Map<String, Object>>> workerLoads(@AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.success(repairService.listWorkerLoads(principal));
+    }
+
+    @GetMapping("/duplicate-check")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ApiResponse<List<Map<String, Object>>> duplicateCheck(@RequestParam Long roomId,
+                                                                 @RequestParam(required = false) String category,
+                                                                 @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.success(repairService.checkDuplicateOrders(roomId, category, principal));
     }
 
     @PostMapping
@@ -105,11 +118,12 @@ public class RepairController {
     }
 
     @PostMapping(value = "/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT','WORKER')")
     public ApiResponse<RepairAttachmentInfo> uploadAttachment(@PathVariable Long id,
                                                               @RequestPart("file") MultipartFile file,
+                                                              @RequestParam(value = "stage", required = false) String stage,
                                                               @AuthenticationPrincipal UserPrincipal principal) {
-        return ApiResponse.success("图片上传成功", attachmentService.upload(id, file, principal));
+        return ApiResponse.success("图片上传成功", attachmentService.upload(id, file, stage, principal));
     }
 
     @GetMapping("/{id}/handling")
@@ -154,5 +168,20 @@ public class RepairController {
                                            @Valid @RequestBody RepairHandleRequest request,
                                            @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success("维修处理已记录", repairService.handle(id, request, principal));
+    }
+
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasRole('WORKER')")
+    public ApiResponse<RepairOrder> reject(@PathVariable Long id,
+                                           @Valid @RequestBody RepairRejectRequest request,
+                                           @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.success("工单已退回待重新派单", repairService.rejectAssignment(id, request.reason(), principal));
+    }
+
+    @PostMapping("/{id}/remind")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ApiResponse<RepairOrder> remind(@PathVariable Long id,
+                                           @AuthenticationPrincipal UserPrincipal principal) {
+        return ApiResponse.success("已发送催办提醒", repairService.remind(id, principal));
     }
 }

@@ -28,6 +28,7 @@ public interface RepairMapper {
     int updateRoom(DormRoom room);
     long countOrdersByRoom(@Param("roomId") Long roomId);
     List<User> listWorkers();
+    List<Map<String, Object>> listWorkerPerformance(@Param("activeOnly") boolean activeOnly);
     List<RepairCategory> listCategories();
     List<RepairCategory> listEnabledCategories();
     RepairCategory findCategoryByName(@Param("name") String name);
@@ -45,6 +46,7 @@ public interface RepairMapper {
     List<RepairOrder> listAll();
     List<RepairOrder> listByStudent(@Param("studentId") Long studentId);
     List<RepairOrder> listByWorker(@Param("workerId") Long workerId);
+    List<RepairOrder> findActiveOrdersByRoom(@Param("roomId") Long roomId, @Param("category") String category);
     long countAll();
     long countAllByStatus(@Param("status") String status);
     long countByStudent(@Param("studentId") Long studentId);
@@ -52,11 +54,13 @@ public interface RepairMapper {
     long countByWorker(@Param("workerId") Long workerId);
     long countByWorkerAndStatus(@Param("workerId") Long workerId, @Param("status") String status);
     int updateStatus(@Param("id") Long id, @Param("status") String status);
+    int updateLastRemindTime(@Param("id") Long id, @Param("remindTime") java.time.LocalDateTime remindTime);
 
     int insertAssignment(@Param("orderId") Long orderId,
                          @Param("workerId") Long workerId,
                          @Param("assignedBy") Long assignedBy,
                          @Param("remark") String remark);
+    int deleteAssignment(@Param("orderId") Long orderId);
     Long findAssignedWorkerId(@Param("orderId") Long orderId);
 
     int insertHandling(@Param("orderId") Long orderId,
