@@ -50,6 +50,8 @@ const attachmentPreviews = ref([])
 const selectedImages = ref([])
 const handleImages = ref([])
 const duplicateOrders = ref([])
+const aiSuggestion = ref(null)
+const suggesting = ref(false)
 const detailImageInput = ref(null)
 const detailResolveInput = ref(null)
 const reportAttachments = computed(() => attachmentPreviews.value.filter((item) => item.stage !== 'RESOLVE'))
@@ -280,6 +282,7 @@ async function submit() {
     })
     selectedImages.value = []
     duplicateOrders.value = []
+    aiSuggestion.value = null
     rooms.value = []
     await loadData()
   } catch (error) {
@@ -385,17 +388,31 @@ async function applySuggestion() {
     ElMessage.warning('请先填写报修标题或故障描述')
     return
   }
+  suggesting.value = true
   try {
     const response = await suggestRepair({ title: submitForm.title, description: submitForm.description })
     const suggestion = response.data || {}
+    aiSuggestion.value = suggestion
+    if (!submitForm.title && suggestion.title) {
+      submitForm.title = suggestion.title
+    }
     // 仅当智能建议的分类仍启用时才应用，避免管理员调整分类后写入无效值
     if (suggestion.category && categories.value.some((category) => category.name === suggestion.category)) {
       submitForm.category = suggestion.category
     }
+    if (suggestion.urgency && ['LOW', 'NORMAL', 'HIGH'].includes(suggestion.urgency)) {
+      submitForm.urgency = suggestion.urgency
+    }
     if (suggestion.description) submitForm.description = suggestion.description
-    ElMessage.success('已使用本地智能辅助优化')
+    if (suggestion.source === 'LLM') {
+      ElMessage.success(`已通过大模型（${suggestion.model || 'AI'}）完成智能诊断与填充`)
+    } else {
+      ElMessage.success('已通过智能规则引擎完成分类、紧急度与描述优化')
+    }
   } catch (error) {
     ElMessage.error(error?.message || '智能辅助失败')
+  } finally {
+    suggesting.value = false
   }
 }
 
@@ -649,8 +666,19 @@ onBeforeUnmount(clearAttachmentPreviews)
             </el-tag>
           </div>
         </el-form-item>
+        <div v-if="aiSuggestion" class="span-2 ai-suggestion-card">
+          <div class="ai-suggestion-header">
+            <strong>AI 智能报修诊断结果</strong>
+            <el-tag :type="aiSuggestion.source === 'LLM' ? 'success' : 'info'" size="small">
+              {{ aiSuggestion.source === 'LLM' ? `大模型实时驱动 · ${aiSuggestion.model}` : '本地规则引擎兜底' }}
+            </el-tag>
+          </div>
+          <p v-if="aiSuggestion.troubleshootingTip" class="ai-suggestion-tip">
+            <span>现场安全与初步排查建议：</span>{{ aiSuggestion.troubleshootingTip }}
+          </p>
+        </div>
         <div class="form-actions span-2">
-          <el-button @click="applySuggestion">智能分类与描述优化</el-button>
+          <el-button :loading="suggesting" @click="applySuggestion">AI 智能诊断与描述优化</el-button>
           <el-button type="primary" @click="submit">提交报修</el-button>
         </div>
       </el-form>
@@ -904,6 +932,10 @@ onBeforeUnmount(clearAttachmentPreviews)
 .handle-upload-box { margin-top: 12px; display: grid; gap: 6px; }
 .handle-upload-label { font-size: 12.5px; color: #526a70; font-weight: 500; }
 .duplicate-alert-wrap { margin-bottom: 14px; }
+.ai-suggestion-card { margin-bottom: 14px; padding: 12px 14px; border: 1px solid #cce5df; border-radius: 10px; background: #f3faf8; }
+.ai-suggestion-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; color: #145a52; font-size: 13.5px; }
+.ai-suggestion-tip { margin: 8px 0 0; color: #2b454b; font-size: 13px; line-height: 1.6; }
+.ai-suggestion-tip span { font-weight: 600; color: #147a6e; }
 .handle-tip { margin: 10px 0 0; font-size: 12px; line-height: 1.6; color: #a2642a; }
 .row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .row-actions :deep(.el-button + .el-button) { margin-left: 0; }

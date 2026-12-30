@@ -14,6 +14,7 @@ import com.dormrepair.entity.User;
 import com.dormrepair.mapper.RepairMapper;
 import com.dormrepair.mapper.UserMapper;
 import com.dormrepair.security.UserPrincipal;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,15 +32,28 @@ public class RepairService {
     private final UserMapper userMapper;
     private final NotificationService notificationService;
     private final AuditService auditService;
+    private final LlmAssistantService llmAssistantService;
 
     public RepairService(RepairMapper repairMapper,
                          UserMapper userMapper,
                          NotificationService notificationService,
                          AuditService auditService) {
+        this(repairMapper, userMapper, notificationService, auditService, LlmAssistantService.offlineFallbackOnly());
+    }
+
+    @Autowired
+    public RepairService(RepairMapper repairMapper,
+                         UserMapper userMapper,
+                         NotificationService notificationService,
+                         AuditService auditService,
+                         LlmAssistantService llmAssistantService) {
         this.repairMapper = repairMapper;
         this.userMapper = userMapper;
         this.notificationService = notificationService;
         this.auditService = auditService;
+        this.llmAssistantService = llmAssistantService != null
+                ? llmAssistantService
+                : LlmAssistantService.offlineFallbackOnly();
     }
 
     public List<DormBuilding> listBuildings() {
@@ -236,36 +250,11 @@ public class RepairService {
     }
 
     public RepairSuggestion suggest(String title, String description) {
-        String text = ((title == null ? "" : title) + " " + (description == null ? "" : description))
-                .toLowerCase(Locale.ROOT);
-        String category;
-        if (containsAny(text, "网络", "wifi", "路由", "宽带", "信号", "网口")) {
-            category = "网络";
-        } else if (containsAny(text, "漏水", "漏电", "断电", "停电", "水管", "水龙头", "插座", "灯", "电")) {
-            category = "水电";
-        } else if (containsAny(text, "门", "窗", "锁", "把手", "合页")) {
-            category = "门窗";
-        } else if (containsAny(text, "床", "桌", "椅", "柜", "家具")) {
-            category = "家具";
-        } else {
-            category = "其他";
-        }
-
-        String optimized = (description == null ? "" : description)
-                .replaceAll("[\\t\\r\\n]+", " ")
-                .replaceAll("\\s{2,}", " ")
-                .trim();
-        if (!optimized.isEmpty() && !optimized.matches(".*[。！？!?]$")) {
-            optimized += "。";
-        }
-        return new RepairSuggestion(category, optimized);
-    }
-
-    private boolean containsAny(String text, String... keywords) {
-        for (String keyword : keywords) {
-            if (text.contains(keyword)) return true;
-        }
-        return false;
+        List<RepairCategory> enabled = repairMapper.listEnabledCategories();
+        List<String> categoryNames = (enabled == null || enabled.isEmpty())
+                ? List.of("水电", "家具", "门窗", "网络", "其他")
+                : enabled.stream().map(RepairCategory::getName).toList();
+        return llmAssistantService.suggest(title, description, categoryNames);
     }
 
     public List<Map<String, Object>> handling(Long orderId, UserPrincipal principal) {

@@ -55,7 +55,12 @@ Push-Location $backendDir
 try {
     Write-Host 'Starting the Spring Boot backend at http://127.0.0.1:8080 ...'
     Write-Host 'Press Ctrl+C to stop the backend.'
-    & $mvnPath spring-boot:run
+    $localSettings = Join-Path $projectRoot '.local\settings.xml'
+    if (Test-Path $localSettings) {
+        & $mvnPath -s $localSettings spring-boot:run
+    } else {
+        & $mvnPath spring-boot:run
+    }
     $exitCode = $LASTEXITCODE
 } finally {
     Pop-Location

@@ -48,6 +48,21 @@ app:
     allowed-origins: "${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}"
   rate-limit:
     auth-per-minute: ${AUTH_RATE_LIMIT_PER_MINUTE:60}
+  llm:
+    # 大模型智能报修辅助（OpenAI Chat Completions 兼容协议；断网或未配 Key 时自动降级本地规则引擎）
+    # 常见 base-url 示例：
+    #   本地 Ollama：http://127.0.0.1:11434/v1（无需 api-key）
+    #   DeepSeek：https://api.deepseek.com/v1（model 如 deepseek-chat）
+    #   通义千问：https://dashscope.aliyuncs.com/compatible-mode/v1（model 如 qwen-plus）
+    #   智谱 GLM：https://open.bigmodel.cn/api/paas/v4（model 如 glm-4-flash）
+    #   硅基流动：https://api.siliconflow.cn/v1
+    # 也可在项目根目录 .local/llm-config.json（已被 Git 忽略，不泄露密钥）中配置覆盖。
+    enabled: ${LLM_ENABLED:true}
+    base-url: "${LLM_BASE_URL:http://127.0.0.1:11434/v1}"
+    api-key: "${LLM_API_KEY:}"
+    model: "${LLM_MODEL:qwen2.5:7b}"
+    timeout-ms: ${LLM_TIMEOUT_MS:8000}
+    local-config-path: "${LLM_LOCAL_CONFIG_PATH:../.local/llm-config.json}"
 
 logging:
   level:
