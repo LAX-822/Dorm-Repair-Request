@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!--
-  【代码分类】数据库设计与数据持久层（MyBatis XML SQL）—— 成员 5 负责
+  【代码分类】数据库设计与数据持久层（MyBatis XML SQL）
   【核心功能】sys_user 用户表手写 SQL 映射（按账号/ID 检索、新增、资料更新、状态与密码更新及角色查询）。
 -->
 <mapper namespace="com.dormrepair.mapper.UserMapper">

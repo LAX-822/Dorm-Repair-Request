@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 【代码分类】后端接口层（REST Controller）—— 成员 2 负责
+ * 【代码分类】后端接口层（REST Controller）
  * 【核心功能】工单图片附件访问与删除接口，挂载 /api/attachments。
  * 强制经 JWT 与工单归属权校验后以二进制流输出私有目录图片，并设置 nosniff 与禁止缓存响应头。
  */
@@ -32,6 +32,10 @@ public class AttachmentController {
         this.attachmentService = attachmentService;
     }
 
+    /**
+     * 鉴权读取私有目录中的图片二进制流：
+     * 校验工单访问权限后，附带 no-store（禁止缓存）与 nosniff（防 MIME 嗅探）安全响应头返回给前端 Blob 预览。
+     */
     @GetMapping("/{id}/content")
     public ResponseEntity<ByteArrayResource> content(@PathVariable Long id,
                                                      @AuthenticationPrincipal UserPrincipal principal) {
@@ -46,6 +50,7 @@ public class AttachmentController {
                 .body(new ByteArrayResource(image.bytes()));
     }
 
+    /** 删除指定图片附件（仅上传者或管理员在允许状态下可删除，同步清理数据库与磁盘文件） */
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id,
                                     @AuthenticationPrincipal UserPrincipal principal) {

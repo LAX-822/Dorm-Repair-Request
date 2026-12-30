@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!--
-  【代码分类】数据库设计与数据持久层（MyBatis XML SQL）—— 成员 5 负责
+  【代码分类】数据库设计与数据持久层（MyBatis XML SQL）
   【核心功能】报修核心业务手写 SQL 映射：多表 LEFT JOIN 工单查询、FOR UPDATE 行级悲观锁、
   维修员绩效单 SQL 条件聚合、防重检测、SLA 三级超时扫描及宿舍/分类字典管理。
 -->
@@ -31,6 +31,7 @@
         <result column="assigned_time" property="assignedTime"/>
     </resultMap>
 
+    <!-- 公共工单联表查询片段：一次性关联报修学生、宿舍楼、房间及当前派单维修员信息 -->
     <sql id="RepairOrderSelect">
         SELECT o.id, o.order_no, o.student_id, o.building_id, o.room_id, o.title, o.description,
                o.category, o.urgency, COALESCE(o.contact_phone, s.phone) AS contact_phone,
@@ -115,6 +116,7 @@
         SELECT id, username, real_name AS realName, role, status
         FROM sys_user WHERE role = 'WORKER' AND status = 1 ORDER BY id
     </select>
+    <!-- 维修员绩效单 SQL 条件聚合：统计各维修员在途量、完工量、平均响应/完工耗时与平均评分 -->
     <select id="listWorkerPerformance" resultType="map">
         SELECT u.id,
                u.username,
@@ -176,6 +178,7 @@
     <select id="findById" resultMap="RepairOrderMap">
         <include refid="RepairOrderSelect"/> WHERE o.id = #{id}
     </select>
+    <!-- 行级悲观锁（SELECT ... FOR UPDATE）：用于附件并发上传与状态流转时串行化同一工单 -->
     <select id="lockOrderById" resultType="java.lang.Long">
         SELECT id FROM repair_order WHERE id = #{id} FOR UPDATE
     </select>
@@ -195,6 +198,7 @@
         WHERE a.worker_id = #{workerId}
         ORDER BY o.create_time DESC
     </select>
+    <!-- 同寝室防重复报修检索：查询指定房间当前未完结的工单（可选按分类过滤） -->
     <select id="findActiveOrdersByRoom" resultMap="RepairOrderMap">
         <include refid="RepairOrderSelect"/>
         WHERE o.room_id = #{roomId}
@@ -227,17 +231,20 @@
         JOIN repair_assignment a ON a.order_id = o.id
         WHERE a.worker_id = #{workerId} AND o.status = #{status}
     </select>
+    <!-- SLA 一级超时扫描：已提交超过阈值时间仍未派单的工单 -->
     <select id="findOverdueSubmittedOrders" resultType="map">
         SELECT id AS orderId, order_no AS orderNo
         FROM repair_order
         WHERE status = 'SUBMITTED' AND create_time &lt;= #{cutoff}
     </select>
+    <!-- SLA 二级超时扫描：已派单超过阈值时间仍未开始维修的工单 -->
     <select id="findOverdueAssignedOrders" resultType="map">
         SELECT o.id AS orderId, o.order_no AS orderNo, a.worker_id AS workerId
         FROM repair_order o
         JOIN repair_assignment a ON a.order_id = o.id
         WHERE o.status = 'ASSIGNED' AND a.assigned_time &lt;= #{cutoff}
     </select>
+    <!-- SLA 三级超时扫描：维修中超过阈值时间仍未完工的工单 -->
     <select id="findOverdueProcessingOrders" resultType="map">
         SELECT o.id AS orderId, o.order_no AS orderNo, a.worker_id AS workerId
         FROM repair_order o
@@ -250,6 +257,7 @@
     <update id="updateLastRemindTime">
         UPDATE repair_order SET last_remind_time = #{remindTime}, update_time = update_time WHERE id = #{id}
     </update>
+    <!-- 派单/改派幂等写入：依托 uk_repair_assignment_order 唯一索引，改派时原位更新责任维修员与时间 -->
     <insert id="insertAssignment">
         INSERT INTO repair_assignment (order_id, worker_id, assigned_by, remark)
         VALUES (#{orderId}, #{workerId}, #{assignedBy}, #{remark})

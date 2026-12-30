@@ -29,7 +29,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Spring Security 全局无状态安全配置类（对应成员 1 安全认证底座职责）。
+ * Spring Security 全局无状态安全配置类。
  * <p>
  * 核心职责：
  * 1. 配置 {@link BCryptPasswordEncoder} 作为全系统密码单向加盐哈希编码器；

@@ -1,11 +1,12 @@
 /**
- * 【代码分类】前端界面与交互实现（路由与鉴权守卫）—— 成员 4 负责
+ * 【代码分类】前端界面与交互实现（路由与鉴权守卫）
  * 【核心功能】Vue Router 路由表配置与全局前置守卫：校验登录态、页面刷新后自动调用 /api/auth/me 恢复会话、
  * 基于角色 meta 控制后台路由访问并防止开放重定向。
  */
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
+// 路由表：/login 与 404 为公开页；工作台/工单页需登录；/admin 额外限制仅 ADMIN 角色可访问
 const routes = [
   {
     path: '/login',
@@ -52,6 +53,7 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
+// 全局前置守卫：动态更新页面标题、校验登录态与角色权限，刷新页面后自动调用 /auth/me 校验令牌有效性
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   const appTitle = 'DormCare 宿舍报修系统'
@@ -94,6 +96,7 @@ router.beforeEach(async (to) => {
     }
   }
 
+  // 角色越权拦截：非允许角色访问受限页面（如学生直接访问 /admin）时重定向回工作台
   if (to.meta.roles && !to.meta.roles.includes(auth.role)) {
     return { name: 'dashboard' }
   }

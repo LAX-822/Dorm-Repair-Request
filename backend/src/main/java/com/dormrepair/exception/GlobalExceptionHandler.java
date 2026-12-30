@@ -24,7 +24,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
- * 【代码分类】总体架构与安全统筹（全局异常处理）—— 成员 1（组长）负责
+ * 【代码分类】总体架构与安全统筹（全局异常处理）
  * 【核心功能】全局异常统一拦截与转换器。
  * <p>
  * 功能作用：

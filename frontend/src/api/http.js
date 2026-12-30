@@ -1,5 +1,5 @@
 /**
- * 【代码分类】接口层（前端 Axios 请求底座）—— 成员 2 负责
+ * 【代码分类】接口层（前端 Axios 请求底座）
  * 【核心功能】统一封装 Axios 实例、Bearer JWT 自动注入、FormData 边界处理、
  * ApiResponse 响应解包、401 登录失效回调以及 Blob 鉴权流透传。
  */
@@ -8,6 +8,7 @@ import { clearAuthStorage, getStoredToken } from '@/utils/storage'
 
 let unauthorizedHandler = null
 
+/** 注册全局 401 未授权回调（由 auth store 注入，用于在令牌失效时同步清空内存态） */
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler
 }
@@ -18,6 +19,7 @@ const http = axios.create({
   timeout: 10000,
 })
 
+// 请求拦截器：自动注入 Bearer JWT 令牌；上传 FormData 时移除手写 Content-Type 让浏览器自动带 boundary
 http.interceptors.request.use((config) => {
   const token = getStoredToken()
   if (token) {
@@ -41,6 +43,7 @@ const STATUS_MESSAGES = {
   503: '服务暂时不可用，请稍后重试',
 }
 
+// 响应拦截器：成功时解包为后端 ApiResponse；失败时解析 Blob/JSON 错误文案并处理 401 会话过期
 http.interceptors.response.use(
   (response) => response.data,
   async (error) => {

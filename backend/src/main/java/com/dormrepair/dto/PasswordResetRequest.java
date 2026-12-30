@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 【代码分类】接口层（DTO 请求参数校验）—— 成员 2 负责
+ * 【代码分类】接口层（DTO 请求参数校验）
  * 【核心功能】管理员重置用户密码请求参数（校验新密码 6~72 位长度约束）。
  */
 public record PasswordResetRequest(

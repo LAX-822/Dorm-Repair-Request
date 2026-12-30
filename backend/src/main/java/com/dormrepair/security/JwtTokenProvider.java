@@ -12,7 +12,7 @@ import javax.crypto.SecretKey;
 import java.util.Date;
 
 /**
- * JWT 令牌签发与验签解析组件（对应成员 1 认证授权职责）。
+ * JWT 令牌签发与验签解析组件。
  * <p>
  * 安全约束：
  * 签名密钥从 {@code app.jwt.secret} 读取，强制校验为合法 Base64 编码且解码后不少于 32 字节（256 位），

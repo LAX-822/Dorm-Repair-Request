@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * 【代码分类】接口层（DTO 请求参数校验）—— 成员 2 负责
+ * 【代码分类】接口层（DTO 请求参数校验）
  * 【核心功能】学生自助注册请求参数（校验学号格式、密码 6~72 位、真实姓名、手机号及宿舍信息）。
  */
 public record StudentRegistrationRequest(

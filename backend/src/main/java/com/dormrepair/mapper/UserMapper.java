@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 【代码分类】数据库设计与数据持久层（MyBatis Mapper 接口）—— 成员 5 负责
+ * 【代码分类】数据库设计与数据持久层（MyBatis Mapper 接口）
  * 【核心功能】sys_user 表的数据访问接口，SQL 定义见 resources/mapper/UserMapper.xml。
  */
 public interface UserMapper {

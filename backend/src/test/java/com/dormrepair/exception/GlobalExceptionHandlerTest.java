@@ -11,7 +11,7 @@ import org.springframework.web.multipart.MultipartException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * 【代码分类】接口层（REST 异常状态码映射单元测试）—— 成员 2 负责
+ * 【代码分类】接口层（REST 异常状态码映射单元测试）
  * 【核心功能】验证越权 403、唯一键冲突 409 及文件上传超限等异常到标准 HTTP 状态码的映射契约。
  */
 class GlobalExceptionHandlerTest {

@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * 【代码分类】接口层（DTO 请求参数校验）—— 成员 2 负责
+ * 【代码分类】接口层（DTO 请求参数校验）
  * 【核心功能】学生提交报修工单的请求参数（校验楼栋、房间、标题、故障描述、分类、紧急程度与上门时段）。
  */
 public class RepairSubmitRequest {

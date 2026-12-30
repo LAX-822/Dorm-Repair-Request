@@ -26,7 +26,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * 【代码分类】后端核心业务与智能服务层（单元测试）—— 成员 3 负责
+ * 【代码分类】后端核心业务与智能服务层（单元测试）
  * 【核心功能】验证报修提交、五状态工单流转、派单/改派、退回、催单与评价等核心业务规则。
  */
 class RepairServiceTest {

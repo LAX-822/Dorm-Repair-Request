@@ -1,7 +1,7 @@
 package com.dormrepair.dto;
 
 /**
- * 【代码分类】接口层（DTO 响应数据模型）—— 成员 2 负责
+ * 【代码分类】接口层（DTO 响应数据模型）
  * 【核心功能】AI 智能诊断与离线规则引擎返回的建议结构（建议标题、分类、紧急程度、润色描述与安全排查提示）。
  */
 public class RepairSuggestion {

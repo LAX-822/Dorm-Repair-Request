@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 【代码分类】数据库设计与数据持久层（实体类）—— 成员 5 负责
+ * 【代码分类】数据库设计与数据持久层（实体类）
  * 【核心功能】报修故障分类实体，映射表 repair_category（支持动态增删改及启停管理）。
  */
 public class RepairCategory {

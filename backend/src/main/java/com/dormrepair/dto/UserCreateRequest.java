@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * 【代码分类】接口层（DTO 请求参数校验）—— 成员 2 负责
+ * 【代码分类】接口层（DTO 请求参数校验）
  * 【核心功能】管理员新增用户请求参数（通过 DTO 严格校验账号、密码、角色与资料字段，避免接收任意 Map）。
  */
 public class UserCreateRequest {

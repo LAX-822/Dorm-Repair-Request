@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * 【代码分类】接口层（DTO 请求参数校验）—— 成员 2 负责
+ * 【代码分类】接口层（DTO 请求参数校验）
  * 【核心功能】登录用户自助修改本人基础资料请求参数（姓名、手机号、邮箱、性别与宿舍信息）。
  */
 public record ProfileUpdateRequest(

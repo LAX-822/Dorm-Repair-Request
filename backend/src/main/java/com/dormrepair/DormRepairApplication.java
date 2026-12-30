@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * 【代码分类】后端核心业务与智能服务层（应用启动入口）—— 成员 3 负责
+ * 【代码分类】后端核心业务与智能服务层（应用启动入口）
  * 【核心功能】DormCare 学生宿舍报修系统 Spring Boot 后端启动主类。
  * <p>
  * 核心职责：

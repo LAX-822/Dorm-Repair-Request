@@ -1,7 +1,7 @@
 package com.dormrepair.entity;
 
 /**
- * 【代码分类】数据库设计与数据持久层（实体类）—— 成员 5 负责
+ * 【代码分类】数据库设计与数据持久层（实体类）
  * 【核心功能】宿舍楼栋实体，映射表 dorm_building（记录楼栋名称、说明及启停状态）。
  */
 public class DormBuilding {

@@ -17,7 +17,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * 无状态 JWT 请求认证过滤器（对应成员 1 认证授权核心职责）。
+ * 无状态 JWT 请求认证过滤器。
  * <p>
  * 工作流程：
  * 1. 拦截每次 HTTP 请求，提取请求头中的 {@code Authorization: Bearer <token>}；

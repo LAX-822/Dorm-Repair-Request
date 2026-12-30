@@ -30,7 +30,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * 【代码分类】后端核心业务与智能服务层（单元测试）—— 成员 3 负责
+ * 【代码分类】后端核心业务与智能服务层（单元测试）
  * 【核心功能】验证 REPORT/RESOLVE 双阶段图片上传校验、ImageIO 压缩重编码与私有存储读写删逻辑。
  */
 class RepairAttachmentServiceTest {

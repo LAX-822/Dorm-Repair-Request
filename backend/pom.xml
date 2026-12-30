@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  【代码分类】总体架构与安全统筹（后端工程构建配置）—— 成员 1（组长）负责
+  【代码分类】总体架构与安全统筹（后端工程构建配置）
   【核心功能】Maven 依赖与构建管理（Spring Boot 3、Spring Security、MyBatis、MySQL 驱动、JJWT 与测试框架）。
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"

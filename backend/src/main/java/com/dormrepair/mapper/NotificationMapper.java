@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 【代码分类】数据库设计与数据持久层（MyBatis Mapper 接口）—— 成员 5 负责
+ * 【代码分类】数据库设计与数据持久层（MyBatis Mapper 接口）
  * 【核心功能】repair_notification 站内通知表数据访问接口（含幂等去重写库与未读统计），SQL 见 NotificationMapper.xml。
  */
 @Mapper

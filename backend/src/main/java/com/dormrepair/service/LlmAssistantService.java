@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【代码分类】后端核心业务与智能服务层
  * 【核心功能】大模型智能报修辅助服务（兼容 OpenAI Chat Completions 协议：DeepSeek / 通义千问 / 智谱 GLM / 硅基流动 / 本地 Ollama）。
  * 当未配置远程 API Key、本地 Ollama 未启动或网络超时异常时，自动无感降级至本地规则引擎兜底。
  */
@@ -72,6 +72,10 @@ public class LlmAssistantService {
         return new LlmAssistantService(new ObjectMapper(), false, "", "", "local-rule-engine", 2000, (Path) null);
     }
 
+    /**
+     * 智能报修诊断主入口：优先调用已配置的 OpenAI 兼容大模型生成结构化建议；
+     * 若未配置密钥、超时或响应解析失败，则自动无感降级到本地规则引擎。
+     */
     public RepairSuggestion suggest(String title, String description, List<String> enabledCategories) {
         List<String> validCategories = (enabledCategories == null || enabledCategories.isEmpty())
                 ? List.of("水电", "家具", "门窗", "网络", "其他")
@@ -193,6 +197,7 @@ public class LlmAssistantService {
         );
     }
 
+    /** 离线规则引擎兜底实现：按故障关键词匹配推荐分类、紧急度（含涉水涉电高危预警）与排查建议 */
     public RepairSuggestion buildRuleFallback(String title, String description, List<String> validCategories) {
         String safeTitle = title == null ? "" : title.trim();
         String safeDesc = description == null ? "" : description.trim();

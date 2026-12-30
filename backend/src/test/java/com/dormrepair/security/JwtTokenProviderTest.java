@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * 【代码分类】总体架构与安全统筹（单元测试）—— 成员 1（组长）负责
+ * 【代码分类】总体架构与安全统筹（单元测试）
  * 【核心功能】JWT 签发与校验的基础单元测试，不依赖数据库或 Spring 容器。
  */
 class JwtTokenProviderTest {

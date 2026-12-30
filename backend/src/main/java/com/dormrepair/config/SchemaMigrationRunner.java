@@ -14,7 +14,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * 数据库表结构启动期自动增量迁移组件（对应成员 5 数据库平滑演进职责）。
+ * 数据库表结构启动期自动增量迁移组件。
  * <p>
  * 功能作用：
  * 在 Spring Boot 启动完成后自动连接 MySQL，通过查询 {@code information_schema.columns} 元数据表，

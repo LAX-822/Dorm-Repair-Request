@@ -8,7 +8,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 /**
- * Spring Security 用户信息加载服务（对应成员 1 认证授权职责）。
+ * Spring Security 用户信息加载服务。
  * <p>
  * 同时服务于两处核心流程：
  * 1. 登录时由 {@code DaoAuthenticationProvider} 调用，加载数据库中的 BCrypt 密码密文与启用状态进行比对；

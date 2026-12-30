@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 【代码分类】后端核心业务与智能服务层（单元测试）—— 成员 3 负责
+ * 【代码分类】后端核心业务与智能服务层（单元测试）
  * 【核心功能】验证 OpenAI 兼容大模型调用、<think> 标签清洗及离线规则引擎降级兜底逻辑。
  */
 class LlmAssistantServiceTest {

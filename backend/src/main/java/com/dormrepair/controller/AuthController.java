@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 【代码分类】后端接口层（REST Controller）—— 成员 2 负责
+ * 【代码分类】后端接口层（REST Controller）
  * 【核心功能】认证授权与个人中心 REST 接口，挂载 /api/auth。
  * 提供：登录签发 JWT、学生自助注册、三重身份核验找回密码、当前用户恢复、个人资料修改、自助改密与退出。
  */
@@ -42,11 +42,13 @@ public class AuthController {
         return ApiResponse.success("登录成功", authService.login(request));
     }
 
+    /** 学生自助注册：校验学号唯一性与密码强度后自动分配 STUDENT 角色 */
     @PostMapping("/register")
     public ApiResponse<UserInfo> register(@Valid @RequestBody StudentRegistrationRequest request) {
         return ApiResponse.success("学生账号注册成功", authService.registerStudent(request));
     }
 
+    /** 找回密码申请：三重核验（学号+姓名+手机号）通过后通知管理员重置，返回统一提示防账号枚举 */
     @PostMapping("/password-recovery")
     public ApiResponse<Void> requestPasswordRecovery(@Valid @RequestBody PasswordRecoveryRequest request) {
         authService.requestPasswordRecovery(request);
@@ -61,12 +63,14 @@ public class AuthController {
         return ApiResponse.success(authService.getCurrentUser());
     }
 
+    /** 登录用户自助修改个人资料（姓名、手机号、邮箱、性别、宿舍信息） */
     @PutMapping("/profile")
     public ApiResponse<UserInfo> updateProfile(@Valid @RequestBody ProfileUpdateRequest request,
                                                @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success("个人资料已更新", authService.updateProfile(principal, request));
     }
 
+    /** 登录用户校验原密码后修改本人密码，同时释放找回密码通知去重锁 */
     @PostMapping("/change-password")
     public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request,
                                             @AuthenticationPrincipal UserPrincipal principal) {

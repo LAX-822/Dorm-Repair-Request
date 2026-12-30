@@ -1,5 +1,5 @@
 /**
- * 【代码分类】前端界面与交互实现（Pinia 状态管理）—— 成员 4 负责
+ * 【代码分类】前端界面与交互实现（Pinia 状态管理）
  * 【核心功能】集中管理当前登录用户的 JWT 令牌、个人资料、角色判断、会话持久化与 401 自动登出清理。
  */
 import { computed, ref } from 'vue'
@@ -37,6 +37,7 @@ export const useAuthStore = defineStore('auth', () => {
     return name ? name.slice(0, 1).toUpperCase() : 'D'
   })
 
+  /** 账号密码登录：保存 JWT 令牌与用户信息至内存和 localStorage */
   async function login(credentials) {
     const response = await loginRequest(credentials)
     token.value = response.data.token
@@ -46,6 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
     return response.data
   }
 
+  /** 拉取当前登录用户最新信息：用于页面刷新后的会话恢复与权限实时同步 */
   async function fetchCurrentUser() {
     if (!token.value) return null
     const response = await getCurrentUser()
@@ -55,6 +57,7 @@ export const useAuthStore = defineStore('auth', () => {
     return user.value
   }
 
+  /** 更新个人资料并同步刷新本地缓存 */
   async function saveProfile(payload) {
     const response = await updateProfileRequest(payload)
     user.value = response.data
@@ -62,6 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
     return user.value
   }
 
+  /** 清空内存与 localStorage 中的登录凭证（供登出或 401 拦截器调用） */
   function reset() {
     token.value = ''
     user.value = null
@@ -69,6 +73,7 @@ export const useAuthStore = defineStore('auth', () => {
     clearAuthStorage()
   }
 
+  /** 退出登录：通知服务端后强制清理本地令牌与用户信息 */
   async function logout() {
     try {
       if (token.value) {

@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * 【代码分类】数据库设计与数据持久层（MyBatis Mapper 接口）—— 成员 5 负责
+ * 【代码分类】数据库设计与数据持久层（MyBatis Mapper 接口）
  * 【核心功能】repair_attachment 表数据访问接口，提供附件新增、按工单查询、阶段计数与删除，SQL 见 AttachmentMapper.xml。
  */
 @Mapper

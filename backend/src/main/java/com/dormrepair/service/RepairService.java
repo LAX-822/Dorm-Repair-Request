@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【代码分类】后端核心业务与智能服务层
  * 【核心功能】报修工单核心生命周期状态机与业务规则引擎。
  * 涵盖：分类管理与改名同步、报修提交与同寝室防重检测、分角色查询统计、AI 智能诊断调度、
  * 1~5 星评价与 ≤2 星低分自动预警、负载均衡派单/改派、PROCESSING 防死锁救援改派、
@@ -81,6 +81,7 @@ public class RepairService {
         return repairMapper.listWorkerPerformance(true);
     }
 
+    /** 查询同寝室当前未完结的报修单，供前端提交前提示防重复报修 */
     public List<Map<String, Object>> checkDuplicateOrders(Long roomId, String category, UserPrincipal principal) {
         requireRole(principal, "STUDENT");
         if (roomId == null) {
@@ -157,6 +158,10 @@ public class RepairService {
         repairMapper.deleteCategory(id);
     }
 
+    /**
+     * 提交新报修工单：校验楼栋/房间启用状态与分类有效性、生成唯一工单号 RO-yyyyMMdd-xxxx，
+     * 写库后发送站内通知给管理员并记录审计日志。
+     */
     @Transactional
     public RepairOrder submit(RepairSubmitRequest request, UserPrincipal principal) {
         requireRole(principal, "STUDENT");
@@ -207,6 +212,7 @@ public class RepairService {
         };
     }
 
+    /** 对指定工单加行级悲观锁（SELECT ... FOR UPDATE），防止并发上传/改状态产生竞态 */
     public void lockOrder(Long orderId) {
         repairMapper.lockOrderById(orderId);
     }
@@ -274,6 +280,10 @@ public class RepairService {
         return repairMapper.findEvaluation(orderId);
     }
 
+    /**
+     * 学生评价已完成工单（1~5 星）：校验归属权与防重复评价；
+     * 若评分 ≤ 2 星，自动向管理员推送低分预警通知。
+     */
     @Transactional
     public Map<String, Object> evaluate(Long orderId, Integer rating, String comment, UserPrincipal principal) {
         requireRole(principal, "STUDENT");
@@ -303,6 +313,10 @@ public class RepairService {
         return repairMapper.findEvaluation(orderId);
     }
 
+    /**
+     * 管理员派单或改派：校验目标维修员启用状态，支持 SUBMITTED 首次派单、ASSIGNED 改派
+     * 及 PROCESSING 异常在途工单的救援改派，同步释放旧 SLA 去重锁并通知相关人员。
+     */
     @Transactional
     public RepairOrder assign(Long orderId, RepairAssignRequest request, UserPrincipal principal) {
         requireRole(principal, "ADMIN");
@@ -340,6 +354,10 @@ public class RepairService {
         return repairMapper.findById(orderId);
     }
 
+    /**
+     * 维修员更新处理进度：支持 ASSIGNED -> PROCESSING（开始维修）及 PROCESSING -> COMPLETED（完工），
+     * 写入处理流水记录并通知报修学生。
+     */
     @Transactional
     public RepairOrder handle(Long orderId, RepairHandleRequest request, UserPrincipal principal) {
         requireRole(principal, "WORKER");
@@ -384,6 +402,7 @@ public class RepairService {
     /**
      * 取消工单：学生只能取消自己尚未被受理（SUBMITTED）的工单；管理员可取消未完成、未取消的工单。
      */
+    /** 取消尚未开始处理的工单并写入审计记录（已进入维修中或已完结的工单禁止取消） */
     @Transactional
     public RepairOrder cancel(Long orderId, UserPrincipal principal) {
         RepairOrder order = repairMapper.findById(orderId);
@@ -425,6 +444,7 @@ public class RepairService {
     /**
      * 维修员申请改派 / 退回：仅针对已分配但尚未开始处理（ASSIGNED）的工单，退回后恢复为 SUBMITTED 等待重新派单。
      */
+    /** 维修员退回已派工单：解除当前指派、回退状态至 SUBMITTED、留存 RETURNED 记录并通知管理员重派 */
     @Transactional
     public RepairOrder rejectAssignment(Long orderId, String reason, UserPrincipal principal) {
         requireRole(principal, "WORKER");
@@ -461,6 +481,7 @@ public class RepairService {
     /**
      * 学生一键催单：仅本人未完结工单可催办，每 6 小时最多催办一次。
      */
+    /** 学生催办工单：校验 6 小时冷却窗口，冷却通过后更新催单时间并定向提醒当前责任人 */
     @Transactional
     public RepairOrder remind(Long orderId, UserPrincipal principal) {
         requireRole(principal, "STUDENT");

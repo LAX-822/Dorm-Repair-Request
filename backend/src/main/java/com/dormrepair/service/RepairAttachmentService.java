@@ -36,7 +36,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【代码分类】后端核心业务与智能服务层
  * 【核心功能】工单双阶段（REPORT 故障图 / RESOLVE 完工图）图片附件安全管理服务。
  * 实现：角色与状态阶段权限校验、FOR UPDATE 行锁防并发超限（每阶段最多 5 张）、
  * ImageIO 真实像素解码与防解压炸弹、最长边 1920px 双线性插值重绘压缩及私有目录鉴权读写删。
@@ -73,6 +73,12 @@ public class RepairAttachmentService {
         return upload(orderId, file, "REPORT", principal);
     }
 
+    /**
+     * 双阶段图片上传主流程：
+     * 1. 加行锁校验工单归属权、当前状态与单阶段 3 张数量上限；
+     * 2. 通过 ImageIO 像素解码、等比缩放与重编码清除潜在恶意脚本并压缩体积；
+     * 3. 写入私有目录并持久化元数据（落库失败时自动清理残留磁盘文件）。
+     */
     @Transactional
     public RepairAttachmentInfo upload(Long orderId, MultipartFile file, String requestedStage, UserPrincipal principal) {
         String stage = (requestedStage == null || requestedStage.isBlank())
@@ -151,6 +157,7 @@ public class RepairAttachmentService {
         return attachmentMapper.listByOrder(orderId).stream().map(RepairAttachmentInfo::from).toList();
     }
 
+    /** 校验工单访问权限后从私有目录读取图片字节流，禁止直接暴露本地文件路径 */
     public StoredImage read(Long attachmentId, UserPrincipal principal) {
         RepairAttachment attachment = attachmentMapper.findById(attachmentId);
         if (attachment == null) throw new BusinessException(404, "图片附件不存在");
@@ -167,6 +174,7 @@ public class RepairAttachmentService {
         }
     }
 
+    /** 删除附件：校验上传者/管理员权限与工单状态，先删数据库记录再同步删除磁盘文件 */
     @Transactional
     public void delete(Long attachmentId, UserPrincipal principal) {
         String role = principal.getRole();

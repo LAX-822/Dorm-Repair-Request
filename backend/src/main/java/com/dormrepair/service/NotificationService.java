@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【代码分类】后端核心业务与智能服务层
  * 【核心功能】站内通知发送与已读管理服务。
  * 支持按单用户发送、按角色群发（基于 dedupeKey 唯一索引实现幂等去重）、未读计数与全部已读。
  */
@@ -25,14 +25,17 @@ public class NotificationService {
         this.userMapper = userMapper;
     }
 
+    /** 查询当前用户的站内通知列表（limit 限制在 1~100 之间防止一次拉取过多） */
     public List<Map<String, Object>> list(UserPrincipal principal, boolean unreadOnly, int limit) {
         return notificationMapper.listForUser(principal.getId(), unreadOnly, Math.max(1, Math.min(limit, 100)));
     }
 
+    /** 统计当前用户的未读通知条数，供前端顶部通知铃铛角标轮询 */
     public long unreadCount(UserPrincipal principal) {
         return notificationMapper.countUnread(principal.getId());
     }
 
+    /** 将单条通知标记为已读（先校验归属权防止越权修改他人通知） */
     @Transactional
     public void markRead(Long id, UserPrincipal principal) {
         if (notificationMapper.existsForUser(id, principal.getId()) == 0) {
@@ -41,11 +44,13 @@ public class NotificationService {
         notificationMapper.markRead(id, principal.getId());
     }
 
+    /** 一键将当前用户的全部未读通知标记为已读，返回本次更新条数 */
     @Transactional
     public int markAllRead(UserPrincipal principal) {
         return notificationMapper.markAllRead(principal.getId());
     }
 
+    /** 向指定用户发送通知；传入 dedupeKey 时结合数据库唯一索引实现幂等去重 */
     public void notifyUser(Long userId,
                            Long orderId,
                            String type,
@@ -55,6 +60,7 @@ public class NotificationService {
         notificationMapper.insert(userId, orderId, type, title, content, dedupeKey);
     }
 
+    /** 向指定角色下的全部启用用户群发通知（如提醒全部管理员处理新工单或 SLA 超时） */
     public void notifyRole(String role,
                            Long orderId,
                            String type,
@@ -67,6 +73,7 @@ public class NotificationService {
         }
     }
 
+    /** 释放指定前缀的去重键（如改密或重派后允许再次触发同类通知） */
     public void releaseDedupeByPrefix(String prefix) {
         notificationMapper.releaseDedupeByPrefix(prefix);
     }

@@ -14,7 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 【代码分类】后端接口层（REST Controller）—— 成员 2 负责
+ * 【代码分类】后端接口层（REST Controller）
  * 【核心功能】公开的系统健康检查探针接口（GET /api/health）。
  * 执行轻量数据库 SELECT 1 连通性探测，正常返回 200 UP，数据库异常返回 503 DOWN 供前端徽标提示。
  */

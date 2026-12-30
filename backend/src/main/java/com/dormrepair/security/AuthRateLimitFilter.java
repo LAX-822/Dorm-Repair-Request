@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 公开认证接口（登录、注册、找回密码）的轻量时间窗口限流过滤器（对应成员 1 安全防护职责）。
+ * 公开认证接口（登录、注册、找回密码）的轻量时间窗口限流过滤器。
  * <p>
  * 设计目的：
  * 1. 按 {@code 客户端IP + 接口路径} 统计 60 秒窗口内的请求次数（默认上限 60 次/分钟），抵御密码暴力破解、批量刷号与找回密码轰炸；

@@ -1,5 +1,5 @@
 /**
- * 【代码分类】前端界面与交互实现（应用启动入口）—— 成员 4 负责
+ * 【代码分类】前端界面与交互实现（应用启动入口）
  * 【核心功能】初始化 Vue 3 实例，注册 Pinia、Vue Router 与 Element Plus 中文语言包并挂载至页面。
  */
 import { createApp } from 'vue'

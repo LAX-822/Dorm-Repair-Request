@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * 【代码分类】接口层（DTO 请求参数校验）—— 成员 2 负责
+ * 【代码分类】接口层（DTO 请求参数校验）
  * 【核心功能】管理员新增或编辑宿舍房间请求参数（校验所属楼栋、房间号、楼层及启停状态）。
  */
 public record DormRoomRequest(

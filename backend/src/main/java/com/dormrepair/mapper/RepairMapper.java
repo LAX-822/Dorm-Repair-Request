@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 【代码分类】数据库设计与数据持久层（MyBatis Mapper 接口）—— 成员 5 负责
+ * 【代码分类】数据库设计与数据持久层（MyBatis Mapper 接口）
  * 【核心功能】报修工单、宿舍楼/房间、分类、派单、处理记录、评价与 SLA 超时扫描的核心数据访问接口，SQL 见 RepairMapper.xml。
  */
 @Mapper

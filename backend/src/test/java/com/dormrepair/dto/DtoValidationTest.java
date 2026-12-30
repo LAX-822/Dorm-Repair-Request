@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 【代码分类】接口层（DTO 参数校验单元测试）—— 成员 2 负责
+ * 【代码分类】接口层（DTO 参数校验单元测试）
  * 【核心功能】验证核心请求 DTO 的 Bean Validation 校验注解与空值规范化规则。
  */
 class DtoValidationTest {
