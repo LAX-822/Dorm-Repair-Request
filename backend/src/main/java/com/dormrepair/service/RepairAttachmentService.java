@@ -35,6 +35,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+/**
+ * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【核心功能】工单双阶段（REPORT 故障图 / RESOLVE 完工图）图片附件安全管理服务。
+ * 实现：角色与状态阶段权限校验、FOR UPDATE 行锁防并发超限（每阶段最多 5 张）、
+ * ImageIO 真实像素解码与防解压炸弹、最长边 1920px 双线性插值重绘压缩及私有目录鉴权读写删。
+ */
 @Service
 public class RepairAttachmentService {
     private static final Logger log = LoggerFactory.getLogger(RepairAttachmentService.class);

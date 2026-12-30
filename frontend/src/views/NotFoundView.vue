@@ -1,3 +1,7 @@
+<!--
+  【代码分类】前端界面与交互实现（兜底视图）—— 成员 4 负责
+  【核心功能】404 未知路由兜底页，根据登录状态智能引导返回工作台或登录页。
+-->
 <script setup>
 import { computed } from 'vue'
 import { ArrowLeft, House } from '@element-plus/icons-vue'

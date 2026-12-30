@@ -18,17 +18,25 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 公开认证接口（登录、注册、找回密码）的轻量滑动窗口限流过滤器，防止暴力破解与批量刷号。
+ * 公开认证接口（登录、注册、找回密码）的轻量时间窗口限流过滤器（对应成员 1 安全防护职责）。
+ * <p>
+ * 设计目的：
+ * 1. 按 {@code 客户端IP + 接口路径} 统计 60 秒窗口内的请求次数（默认上限 60 次/分钟），抵御密码暴力破解、批量刷号与找回密码轰炸；
+ * 2. 超限时直接短路拦截并返回 HTTP 429 JSON，避免消耗后续 BCrypt 哈希或数据库连接资源；
+ * 3. 当追踪键数量超过 {@code MAX_TRACKED_KEYS (4096)} 时主动驱逐已过期的时间窗口，防止高基数伪造 IP 耗尽 JVM 内存。
  */
 @Component
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
+    /** 受限流保护的三个公开 POST 认证接口路径集合 */
     private static final Set<String> PROTECTED_PATHS = Set.of(
             "/api/auth/login",
             "/api/auth/register",
             "/api/auth/password-recovery"
     );
+    /** 统计时间窗口长度：60 秒 */
     private static final long WINDOW_MS = 60_000L;
+    /** 内存中保留的最大 IP+路径键阈值，超出时触发过期清理 */
     private static final int MAX_TRACKED_KEYS = 4096;
 
     private final ObjectMapper objectMapper;

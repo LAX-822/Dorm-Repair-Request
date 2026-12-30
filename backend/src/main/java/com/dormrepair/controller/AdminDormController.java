@@ -20,6 +20,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 【代码分类】后端接口层（REST Controller）—— 成员 2 负责
+ * 【核心功能】管理员宿舍楼宇与房间主数据管理接口，挂载 /api/admin，强制要求 ADMIN 角色。
+ * 提供：楼栋增改与启停（改名同步历史学生档案）、房间增改与启停（校验所属楼栋启用及历史工单引用保护）。
+ */
 @RestController
 @RequestMapping("/api/admin")
 @PreAuthorize("hasRole('ADMIN')")

@@ -8,6 +8,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+/**
+ * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【核心功能】不可变操作审计服务。
+ * 在关键写操作（登录、资料变更、派单、退回、催单、完工、评价、后台治理）时记录操作人快照、
+ * 客户端 IP 及变更前后 JSON 数据至 audit_event 表。
+ */
 @Service
 public class AuditService {
     private final AuditMapper auditMapper;

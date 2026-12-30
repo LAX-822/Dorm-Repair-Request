@@ -1,4 +1,7 @@
-<#
+﻿<#
+【代码分类】数据库设计与数据持久层（便携式 MySQL 脚本）—— 成员 5 负责
+【核心功能】启动项目本地隔离 MySQL 8.0 实例（端口 3307），不干扰本机系统 MySQL 服务。
+
 .SYNOPSIS
     Start the project-local MySQL 8 instance on port 3307 without touching the system MySQL service.
 

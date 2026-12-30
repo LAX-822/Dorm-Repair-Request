@@ -11,6 +11,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+/**
+ * 【代码分类】总体架构与安全统筹（单元测试）—— 成员 1（组长）负责
+ * 【核心功能】验证公开认证接口 IP 时间窗口限流过滤器的 429 拦截与放行逻辑。
+ */
 class AuthRateLimitFilterTest {
 
     @Test

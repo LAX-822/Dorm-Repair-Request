@@ -1,3 +1,7 @@
+<!--
+  【代码分类】前端界面与交互实现（业务视图）—— 成员 4 负责
+  【核心功能】学生、维修员、管理员三端个性化工作台概览仪表盘、关键指标卡片与快捷入口。
+-->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'

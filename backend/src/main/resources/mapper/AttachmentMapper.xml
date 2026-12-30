@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  【代码分类】数据库设计与数据持久层（MyBatis XML SQL）—— 成员 5 负责
+  【核心功能】repair_attachment 表的原生 SQL 映射（附件新增、按工单检索、阶段数量统计与删除）。
+-->
 <mapper namespace="com.dormrepair.mapper.AttachmentMapper">
     <resultMap id="AttachmentMap" type="com.dormrepair.entity.RepairAttachment">
         <id column="id" property="id"/>

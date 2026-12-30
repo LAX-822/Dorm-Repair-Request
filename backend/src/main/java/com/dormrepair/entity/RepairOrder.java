@@ -2,6 +2,10 @@ package com.dormrepair.entity;
 
 import java.time.LocalDateTime;
 
+/**
+ * 【代码分类】数据库设计与数据持久层（实体类）—— 成员 5 负责
+ * 【核心功能】报修工单核心实体，映射表 repair_order，并承载联表查询出的学生、楼栋、房间及派单维修员信息。
+ */
 public class RepairOrder {
     private Long id;
     private String orderNo;

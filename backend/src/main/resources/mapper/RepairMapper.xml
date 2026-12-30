@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  【代码分类】数据库设计与数据持久层（MyBatis XML SQL）—— 成员 5 负责
+  【核心功能】报修核心业务手写 SQL 映射：多表 LEFT JOIN 工单查询、FOR UPDATE 行级悲观锁、
+  维修员绩效单 SQL 条件聚合、防重检测、SLA 三级超时扫描及宿舍/分类字典管理。
+-->
 <mapper namespace="com.dormrepair.mapper.RepairMapper">
     <resultMap id="RepairOrderMap" type="com.dormrepair.entity.RepairOrder">
         <id column="id" property="id"/>

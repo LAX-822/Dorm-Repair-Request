@@ -9,7 +9,10 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Spring Security 使用的登录主体，封装用户 id、角色和启用状态。
+ * Spring Security 认证上下文中的当前登录用户主体对象（对应成员 1 认证授权职责）。
+ * <p>
+ * 封装数据库 {@link User} 实体的核心身份属性（主键 ID、账号、真实姓名、角色及启用状态），
+ * 并将业务角色映射为 {@code ROLE_ADMIN / ROLE_STUDENT / ROLE_WORKER} 权限标识供 {@code @PreAuthorize} 校验。
  */
 public class UserPrincipal implements UserDetails {
 

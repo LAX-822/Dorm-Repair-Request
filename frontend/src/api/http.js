@@ -1,3 +1,8 @@
+/**
+ * 【代码分类】接口层（前端 Axios 请求底座）—— 成员 2 负责
+ * 【核心功能】统一封装 Axios 实例、Bearer JWT 自动注入、FormData 边界处理、
+ * ApiResponse 响应解包、401 登录失效回调以及 Blob 鉴权流透传。
+ */
 import axios from 'axios'
 import { clearAuthStorage, getStoredToken } from '@/utils/storage'
 

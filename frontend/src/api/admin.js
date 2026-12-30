@@ -1,3 +1,7 @@
+/**
+ * 【代码分类】接口层（前端管理员治理 API 模块）—— 成员 2 负责
+ * 【核心功能】封装后台用户/角色/重置密码、报修分类、宿舍楼栋与房间级联管理、绩效统计及操作审计接口。
+ */
 import http from './http'
 
 export const getAdminUsers = () => http.get('/admin/users')

@@ -1,3 +1,8 @@
+<!--
+  【代码分类】前端界面与交互实现（业务视图）—— 成员 4 负责
+  【核心功能】登录、学生自助注册、找回密码三合一入口页；集成实时健康状态绿灯徽标、
+  演示账号一键填入与注册宿舍楼/房间二级联动。
+-->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

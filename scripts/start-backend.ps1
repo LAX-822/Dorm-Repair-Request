@@ -1,4 +1,7 @@
-<#
+﻿<#
+【代码分类】总体架构与全组联调统筹脚本 —— 成员 1（组长）负责
+【核心功能】启动 Spring Boot 后端服务脚本（支持可选跳过数据库检测）。
+
 .SYNOPSIS
     Start the Spring Boot backend in the current terminal (blocking, Ctrl+C to stop).
 

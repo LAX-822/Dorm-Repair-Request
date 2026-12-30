@@ -28,6 +28,12 @@ import org.springframework.http.MediaType;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 【代码分类】后端接口层（REST Controller）—— 成员 2 负责
+ * 【核心功能】报修工单全流程核心 REST 接口，挂载 /api/repairs。
+ * 提供：楼栋/房间/分类字典、维修员负载、同寝室防重检测、AI 智能诊断、提交/列表/统计/详情、
+ * 双阶段图片上传、处理记录、1~5 星评价、取消、派单/改派、维修处理、退回与 6 小时冷却催单。
+ */
 @RestController
 @RequestMapping("/api/repairs")
 public class RepairController {

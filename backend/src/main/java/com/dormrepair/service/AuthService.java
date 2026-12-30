@@ -33,7 +33,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 登录认证与当前用户信息查询。
+ * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【核心功能】身份认证与个人中心核心业务逻辑。
+ * 实现：BCrypt 72 字节边界校验、学生注册唯一性保护、多异常区分登录、三重核验找回密码（含通知去重）、
+ * 个人资料修改与自助改密（改密后自动释放找回密码去重锁）。
  */
 @Service
 public class AuthService {

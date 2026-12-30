@@ -1,3 +1,8 @@
+<!--
+  【代码分类】前端界面与交互实现（响应式主布局）—— 成员 4 负责
+  【核心功能】三态响应式主框架（桌面完整侧边栏 / 平板紧凑图标栏 / 手机抽屉菜单）、
+  顶部导航栏、通知铃铛挂载以及个人资料编辑与自助修改密码弹窗。
+-->
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

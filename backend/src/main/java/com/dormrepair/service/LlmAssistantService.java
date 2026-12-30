@@ -23,7 +23,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 大模型智能报修辅助服务（兼容 OpenAI Chat Completions 协议：DeepSeek / 通义千问 / 智谱 GLM / 硅基流动 / 本地 Ollama）。
+ * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【核心功能】大模型智能报修辅助服务（兼容 OpenAI Chat Completions 协议：DeepSeek / 通义千问 / 智谱 GLM / 硅基流动 / 本地 Ollama）。
  * 当未配置远程 API Key、本地 Ollama 未启动或网络超时异常时，自动无感降级至本地规则引擎兜底。
  */
 @Service

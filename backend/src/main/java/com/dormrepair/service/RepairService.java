@@ -26,6 +26,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【核心功能】报修工单核心生命周期状态机与业务规则引擎。
+ * 涵盖：分类管理与改名同步、报修提交与同寝室防重检测、分角色查询统计、AI 智能诊断调度、
+ * 1~5 星评价与 ≤2 星低分自动预警、负载均衡派单/改派、PROCESSING 防死锁救援改派、
+ * 维修处理留痕、学生/管理员取消、维修员退回（RETURNED）与 6 小时冷却催单。
+ */
 @Service
 public class RepairService {
     private final RepairMapper repairMapper;

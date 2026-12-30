@@ -4,6 +4,10 @@ import com.dormrepair.entity.RepairAttachment;
 
 import java.time.LocalDateTime;
 
+/**
+ * 【代码分类】接口层（DTO 响应数据模型）—— 成员 2 负责
+ * 【核心功能】工单图片附件元数据响应结构（隔离底层私有存储路径，仅返回前端预览所需字段）。
+ */
 public record RepairAttachmentInfo(
         Long id,
         Long orderId,

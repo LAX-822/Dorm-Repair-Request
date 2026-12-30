@@ -1,3 +1,7 @@
+/**
+ * 【代码分类】前端界面与交互实现（工程构建配置）—— 成员 4 负责
+ * 【核心功能】Vite 6 构建配置、@ 路径别名及开发环境 /api 反向代理转发至 Spring Boot 后端。
+ */
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'

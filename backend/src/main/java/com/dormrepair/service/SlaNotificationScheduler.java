@@ -10,6 +10,12 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+/**
+ * 【代码分类】后端核心业务与智能服务层（定时调度）—— 成员 3 负责
+ * 【核心功能】每分钟自动执行的 SLA 三级超时预警扫描器。
+ * 规则：已提交超 2 小时未派单提醒管理员；已派单超 4 小时未开始提醒维修员与管理员；
+ * 处理中超 24 小时未完工升级预警；通过 dedupeKey 唯一索引保证同一超时事件绝不重复轰炸。
+ */
 @Component
 public class SlaNotificationScheduler {
     private static final Logger log = LoggerFactory.getLogger(SlaNotificationScheduler.class);

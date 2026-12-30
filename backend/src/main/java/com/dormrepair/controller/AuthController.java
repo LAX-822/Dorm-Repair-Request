@@ -20,7 +20,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 登录相关接口。
+ * 【代码分类】后端接口层（REST Controller）—— 成员 2 负责
+ * 【核心功能】认证授权与个人中心 REST 接口，挂载 /api/auth。
+ * 提供：登录签发 JWT、学生自助注册、三重身份核验找回密码、当前用户恢复、个人资料修改、自助改密与退出。
  */
 @RestController
 @RequestMapping("/api/auth")

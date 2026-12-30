@@ -1,3 +1,7 @@
+/**
+ * 【代码分类】前端界面与交互实现（Pinia 状态管理）—— 成员 4 负责
+ * 【核心功能】集中管理当前登录用户的 JWT 令牌、个人资料、角色判断、会话持久化与 401 自动登出清理。
+ */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {

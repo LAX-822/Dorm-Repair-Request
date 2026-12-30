@@ -1,3 +1,8 @@
+/**
+ * 【代码分类】前端界面与交互实现（路由与鉴权守卫）—— 成员 4 负责
+ * 【核心功能】Vue Router 路由表配置与全局前置守卫：校验登录态、页面刷新后自动调用 /api/auth/me 恢复会话、
+ * 基于角色 meta 控制后台路由访问并防止开放重定向。
+ */
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 

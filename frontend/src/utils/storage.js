@@ -1,3 +1,7 @@
+/**
+ * 【代码分类】前端界面与交互实现（本地存储封装）—— 成员 4 负责
+ * 【核心功能】安全封装 localStorage 中 JWT 令牌与用户信息的读写与清理，容错隐私模式或存储受限场景。
+ */
 const TOKEN_KEY = 'dorm_repair_token'
 const USER_KEY = 'dorm_repair_user'
 

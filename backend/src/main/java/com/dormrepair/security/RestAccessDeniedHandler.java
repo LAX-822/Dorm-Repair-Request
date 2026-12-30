@@ -13,7 +13,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 已登录但角色权限不足时，返回 JSON 格式的 403 响应。
+ * REST 权限不足（403 Forbidden）处理器（对应成员 1 安全底座职责）。
+ * <p>
+ * 当用户已通过 JWT 认证但角色不满足目标接口要求时，输出标准 {@link ApiResponse} JSON 响应，
+ * 避免 Spring Security 默认返回 HTML 错误页导致前端 JSON 解析报错。
  */
 @Component
 public class RestAccessDeniedHandler implements AccessDeniedHandler {

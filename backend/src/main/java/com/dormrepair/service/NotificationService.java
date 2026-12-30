@@ -10,6 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 【代码分类】后端核心业务与智能服务层 —— 成员 3 负责
+ * 【核心功能】站内通知发送与已读管理服务。
+ * 支持按单用户发送、按角色群发（基于 dedupeKey 唯一索引实现幂等去重）、未读计数与全部已读。
+ */
 @Service
 public class NotificationService {
     private final NotificationMapper notificationMapper;

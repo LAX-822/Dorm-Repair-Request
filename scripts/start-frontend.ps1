@@ -1,4 +1,7 @@
-<#
+﻿<#
+【代码分类】总体架构与全组联调统筹脚本 —— 成员 1（组长）负责
+【核心功能】按需安装前端依赖并启动 Vite 前端开发服务脚本。
+
 .SYNOPSIS
     Install frontend dependencies when needed and start the Vite dev server (blocking, Ctrl+C to stop).
 

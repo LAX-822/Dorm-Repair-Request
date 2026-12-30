@@ -33,6 +33,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 【代码分类】后端接口层（REST Controller）—— 成员 2 负责
+ * 【核心功能】管理员后台治理接口，统一挂载 /api/admin，强制要求 ADMIN 角色。
+ * 提供：用户增查改与状态/密码重置、报修分类增删改查、不可变操作审计查询、维修员绩效看板与全局统计。
+ */
 @RestController
 @RequestMapping("/api/admin")
 @PreAuthorize("hasRole('ADMIN')")

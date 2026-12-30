@@ -1,3 +1,7 @@
+<!--
+  【代码分类】前端界面与交互实现（通用组件）—— 成员 4 负责
+  【核心功能】顶部站内通知铃铛组件：定时轮询未读数、弹出通知抽屉、单条/一键全部已读及点击直达对应工单详情。
+-->
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'

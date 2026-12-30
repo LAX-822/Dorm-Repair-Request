@@ -1,3 +1,8 @@
+<!--
+  【代码分类】前端界面与交互实现（业务视图）—— 成员 4 负责
+  【核心功能】报修工单全流程交互主视图：宿舍自动回填、防重复报修预警横幅、AI 智能诊断卡片、
+  六状态统计与筛选分页、派单负载选择、处理/退回弹窗、双阶段图片 Blob 预览与内存释放及 1~5 星评价区。
+-->
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

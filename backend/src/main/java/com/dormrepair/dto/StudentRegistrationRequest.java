@@ -4,6 +4,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/**
+ * 【代码分类】接口层（DTO 请求参数校验）—— 成员 2 负责
+ * 【核心功能】学生自助注册请求参数（校验学号格式、密码 6~72 位、真实姓名、手机号及宿舍信息）。
+ */
 public record StudentRegistrationRequest(
         @NotBlank(message = "请输入学号")
         @Pattern(regexp = "^[A-Za-z0-9._@-]{3,50}$", message = "账号仅支持 3 到 50 位字母、数字及 . _ @ -")

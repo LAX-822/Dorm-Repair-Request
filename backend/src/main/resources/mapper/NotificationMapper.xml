@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  【代码分类】数据库设计与数据持久层（MyBatis XML SQL）—— 成员 5 负责
+  【核心功能】repair_notification 站内通知表 SQL 映射（基于 ON DUPLICATE KEY UPDATE 实现幂等去重写入与已读更新）。
+-->
 <mapper namespace="com.dormrepair.mapper.NotificationMapper">
     <insert id="insert">
         INSERT INTO repair_notification (user_id, order_id, type, title, content, dedupe_key)

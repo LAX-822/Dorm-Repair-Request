@@ -21,6 +21,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 【代码分类】后端核心业务与智能服务层（单元测试）—— 成员 3 负责
+ * 【核心功能】验证学生注册、密码找回三重核验与认证服务的边界行为。
+ */
 class AuthServiceTest {
     private UserMapper userMapper;
     private BCryptPasswordEncoder passwordEncoder;

@@ -17,7 +17,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * 每次请求解析 Authorization: Bearer &lt;token&gt;，认证成功后写入 SecurityContext。
+ * 无状态 JWT 请求认证过滤器（对应成员 1 认证授权核心职责）。
+ * <p>
+ * 工作流程：
+ * 1. 拦截每次 HTTP 请求，提取请求头中的 {@code Authorization: Bearer <token>}；
+ * 2. 调用 {@link JwtTokenProvider} 校验 HMAC-SHA256 签名与过期时间，解析出登录用户名；
+ * 3. 实时回查数据库获取最新 {@link UserDetails}：若账号已被管理员删除或停用（{@code status=0}），则拒绝注入认证上下文，
+ *    使该用户持有的旧 JWT 立即失效，克服传统纯静态 JWT 无法即时吊销的安全缺陷。
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {

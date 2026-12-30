@@ -6,7 +6,8 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.LocalDateTime;
 
 /**
- * 返回给前端的用户信息（不包含密码等敏感字段）。
+ * 【代码分类】接口层（DTO 响应数据模型）—— 成员 2 负责
+ * 【核心功能】返回给前端的脱敏用户信息结构（过滤密码等敏感字段，附带中文角色名称与格式化时间）。
  */
 public record UserInfo(
         Long id,

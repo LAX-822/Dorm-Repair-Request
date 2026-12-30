@@ -1,4 +1,7 @@
-<#
+﻿<#
+【代码分类】总体架构与全组联调统筹脚本 —— 成员 1（组长）负责
+【核心功能】一键按顺序启动本地 MySQL、Spring Boot 后端与 Vite 前端开发服务。
+
 .SYNOPSIS
     Start local MySQL, the Spring Boot backend and the Vite dev server for development.
 

@@ -8,7 +8,11 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 /**
- * 从数据库加载登录用户，供账号密码认证和 JWT 认证过滤器共用。
+ * Spring Security 用户信息加载服务（对应成员 1 认证授权职责）。
+ * <p>
+ * 同时服务于两处核心流程：
+ * 1. 登录时由 {@code DaoAuthenticationProvider} 调用，加载数据库中的 BCrypt 密码密文与启用状态进行比对；
+ * 2. 每次 API 请求时由 {@link JwtAuthenticationFilter} 调用，回查用户最新启用状态与角色，实现账号停用即时踢下线。
  */
 @Service
 public class CustomUserDetailsService implements UserDetailsService {

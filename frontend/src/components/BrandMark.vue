@@ -1,3 +1,7 @@
+<!--
+  【代码分类】前端界面与交互实现（通用组件）—— 成员 4 负责
+  【核心功能】DormCare 系统品牌矢量徽标（SVG）组件，支持按尺寸复用。
+-->
 <script setup>
 defineProps({
   size: {

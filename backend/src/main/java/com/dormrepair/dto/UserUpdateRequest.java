@@ -7,6 +7,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/**
+ * 【代码分类】接口层（DTO 请求参数校验）—— 成员 2 负责
+ * 【核心功能】管理员编辑用户信息请求参数（校验姓名、角色、联系方式、性别与宿舍信息，并规范化邮箱空值）。
+ */
 public record UserUpdateRequest(
         @NotBlank(message = "姓名不能为空")
         @Size(max = 50, message = "姓名长度不能超过 50 个字符")

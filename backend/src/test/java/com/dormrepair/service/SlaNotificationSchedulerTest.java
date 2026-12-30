@@ -15,6 +15,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+/**
+ * 【代码分类】后端核心业务与智能服务层（单元测试）—— 成员 3 负责
+ * 【核心功能】验证每分钟 SLA 三级超时扫描的幂等去重键构造及数据库异常容错行为。
+ */
 class SlaNotificationSchedulerTest {
 
     @Test
